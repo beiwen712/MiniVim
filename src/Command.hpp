@@ -22,6 +22,31 @@ enum class ActionKind {
     InsertAfter,
     EnterCommandLine,
     //在Advanced部分中你很可能需要添加别的ActionKind
+    //挂起
+    Delete,
+    Change,
+    Yank,
+    //Advanced文本编辑
+    Put,
+    Undo,
+    Redo,
+    Repeat,
+    ReplaceChar,
+    ToggleCase,
+    JoinLines,
+    Indent,
+    Outdent,
+
+    //插入类
+    InsertLineBelow,
+    InsertLineAbove,
+    InsertAtLineStart,
+    InsertAtLineEnd,
+    //
+    EnterVisual,
+    // x / X
+    DeleteChar,
+    DeleteCharBackward,
 };
 
 //EditorAction是在NormalMode下我们的Editor真正收到的指令,在Editor中会根据传入的Action的不同让各模块做出对应的处理
@@ -31,6 +56,10 @@ struct EditorAction {
     //EditorAction和ActionKind分层设计是为了可扩展性,Basic部分的命令都是单个按键,但在Advanced部分中你会遇到多按键命令的情况,
     //这时候就会遇到按键的pending,比如dw,你可以先构造一个EditorAction存储kind_=Delete,等用户输入motion后令motion=w.
     //在Advanced部分中你很可能需要添加新的字段,比如std::optional<Count> count_{};
+    std::size_t count_{1};
+    char reg_{0};
+    bool linewise_{false};
+    char ch_{0};
 };
 
 
@@ -47,7 +76,18 @@ private:
 //这两个接口相当局限,在Advanced中你完全可以不管这两个接口,自己创建更方便的函数来辅助Feed函数
     EditorAction GenerateMotion(Motion motion);
     EditorAction GenerateCommand(ActionKind kind);
+    // --- 状态机 ---
+    size_t count_accum_ = 0; // 出现的数字
+    std::optional<ActionKind> pending_op_; // 挂起的 d/c/y
+    char pending_reg_ = 0; // "a 里的 a 
+    enum class Prefix {None, G, Register, Replace } prefix_ = Prefix::None;
 
+    void ResetAll();
+    size_t TakeCount();
+    std::optional<Motion> TranslateMotion(char ch);
+    EditorAction TranslateCommand(char ch);
+    EditorAction MakeMotion(Motion m, size_t count);
+    EditorAction MakeCommand(ActionKind kind, size_t count);
 };
 
 } // namespace sjtu

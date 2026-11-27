@@ -1,5 +1,5 @@
 #include <fstream>
-
+#include <string>
 #include "Buffer.hpp"
 
 namespace sjtu {
@@ -35,6 +35,7 @@ Buffer::Buffer(const std::filesystem::path& path){
 Buffer::Buffer(std::vector<std::string> lines, std::filesystem::path path) {
     if(lines_.empty()) 
         lines_.push_back("");
+    lines_ = lines;
     modified = false;
     // throw std::runtime_error("Not implemented.");
 }
@@ -149,6 +150,85 @@ void Buffer::WriteTo(const std::filesystem::path& path) const {
             file << "\n";
     }*/
 //    throw std::runtime_error("Not implemented.");
+}
+
+void Buffer::InsertLine(std::size_t row, const std::string& content) {
+    if(!(row <= lines_.size())) {
+        throw std::runtime_error("?");
+    }
+    lines_.insert(lines_.begin() + static_cast<std::ptrdiff_t>(row), content);
+    modified = true;
+}
+
+void Buffer::EraseLine(std::size_t row) {
+    if(!(row < lines_.size())) {
+        throw std::runtime_error("?");
+    }
+    lines_.erase(lines_.begin() + static_cast<ptrdiff_t>(row));
+    if(lines_.empty()) lines_.push_back("");
+    modified = true;
+}
+
+void Buffer::SetLine(std::size_t row, const std::string& content) {
+    if(!(row < lines_.size())) {
+        throw std::runtime_error("?");
+    }
+    lines_[row] = content;
+    modified = true;
+}
+
+std::string Buffer::GetRange(std::size_t r1, std::size_t c1, std::size_t r2, std::size_t c2) const {
+    if(!(r1 < lines_.size() && r2 < lines_.size()) || !(r1 < r2 || (r1 == r2 && c1 <= c2))) {
+        throw std::runtime_error("??");
+    } 
+    if(r1 == r2) return lines_[r1].substr(c1, c2 - c1);
+    std::string result;
+    result += lines_[r1].substr(c1);
+    result += '\n';
+    for(std::size_t r = r1 + 1; r < r2; ++r) {
+        result += lines_[r];
+        result += '\n';
+    }
+    result += lines_[r2].substr(0, c2);
+    return result;
+}
+
+void Buffer::EraseRange(std::size_t r1, std::size_t c1, std::size_t r2, std::size_t c2) {
+    if(!(r1 < lines_.size() && r2 < lines_.size()) || !(r1 < r2 || (r1 == r2 && c1 <= c2))) {
+        throw std::runtime_error("??");
+    }
+    if(r1 == r2) {
+        lines_[r1].erase(c1, c2 - c1);
+    } else {
+        std::string merged = lines_[r1].substr(0, c1) + lines_[r2].substr(c2);
+        lines_.erase(lines_.begin() + static_cast<std::ptrdiff_t>(r1 + 1),
+                     lines_.begin() + static_cast<std::ptrdiff_t>(r2 + 1));
+        lines_[r1] = std::move(merged);
+    }
+    if(lines_.empty()) lines_.push_back("");
+    modified = true;
+}
+
+std::string Buffer::GetLines(std::size_t r1, std::size_t r2) const {
+    if(!(r1 < lines_.size() && r2 < lines_.size() && r1 <= r2)) {
+        throw std::runtime_error("??");
+    }
+    std::string result;
+    for(std::size_t r = r1; r <= r2; ++r) {
+        if(r != r1) result += '\n';
+        result += lines_[r];
+    }
+    return result;
+}
+
+std::vector<std::string> Buffer::Snapshot() const {
+    return lines_;
+}
+
+void Buffer::Restore(std::vector<std::string> lines) {
+    if(lines.empty()) lines.push_back(""); 
+    lines_ = std::move(lines);
+    modified = true;
 }
 
 } // namespace sjtu

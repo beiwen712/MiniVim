@@ -8,6 +8,7 @@ Editor负责协调各个模块,保存当前模式,并根据输入调用Buffer和
 
 #include <filesystem>
 #include <string>
+#include <map>
 
 #include "Buffer.hpp"
 #include "Command.hpp"
@@ -62,6 +63,24 @@ private:
     std::string command_; //命令行模式下已经输入的内容,不含开头的冒号
     std::string message_; //底部的提示或错误信息
     bool running_{true}; //设为false后结束主循环
+
+    struct Register{
+        std::string content_;
+        bool linewise_{false};
+    };
+    std::map<char, Register> registers_;
+
+    void ExecuteOperator(const EditorAction& action);
+    Position ComputeMotionEnd(const EditorAction& action) const;
+    bool MotionIsInclusive(Motion m) const;
+    void WriteRegister(char reg, std::string content, bool linewise);
+
+    void ExecutePut(const EditorAction& action);
+    void ExecuteDeleteChar(const EditorAction& action, bool backward);
+    void ExecuteToggleCase(const EditorAction& action);
+    void ExecuteJoinLines(const EditorAction& action);
+    void ExecuteInsertLine(const EditorAction& action, bool above);
+    void ExecuteInsertAtLine(const EditorAction& action, bool at_end);
 };
 
 } // namespace sjtu

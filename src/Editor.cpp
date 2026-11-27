@@ -1,8 +1,10 @@
 #include "Editor.hpp"
+#include "tests.cpp"
 
 #include <algorithm>
 #include <cctype>
 #include <exception>
+#include <iostream>
 
 //以下提示均可用于Basic部分的实现,部分函数在Advanced部分中需要修改
 //在该文件中,有些函数我们完整保留了正确的实现,有些函数去掉了一些,其余的完全需要你自己填写
@@ -37,6 +39,8 @@ Editor::Editor(const std::filesystem::path& path) : buffer_(path), terminal_() {
 
 void Editor::Run() {
     //每轮先刷新画面,再读取并处理一个按键;退出循环后清屏
+    // RunAll();
+    // return;
     terminal_.ClearScreen();
     while (running_) {
         RefreshScreen();
@@ -96,7 +100,7 @@ void Editor::Execute(const EditorAction& action) {
         return;
     case ActionKind::Move:
         if(action.motion_.has_value())
-            window_.ApplyMotion(buffer_, *action.motion_);
+            window_.ApplyMotion(buffer_, *action.motion_, action.count_);
         //交给Window吧
         return;
     case ActionKind::InsertBefore:
@@ -122,6 +126,32 @@ void Editor::Execute(const EditorAction& action) {
         command_.clear();
         //记得清空当前的message之类的遗留状态
         return;
+    case ActionKind::Delete:
+    case ActionKind::Change:
+    case ActionKind::Yank:
+        ExecuteOperator(action);
+        return;
+    case ActionKind::DeleteChar:
+        ExecuteDeleteChar(action, false); break;
+    case ActionKind::DeleteCharBackward:
+        ExecuteDeleteChar(action, true); break;
+    case ActionKind::Put:
+        ExecutePut(action); break;
+    case ActionKind::JoinLines:
+        ExecuteJoinLines(action); break;
+    case ActionKind::ToggleCase:
+        ExecuteToggleCase(action); break;
+    case ActionKind::InsertLineBelow:
+        ExecuteInsertLine(action, false); break;
+    case ActionKind::InsertLineAbove:
+        ExecuteInsertLine(action, true); break;
+    case ActionKind::InsertAtLineStart:
+        ExecuteInsertAtLine(action, false); break;
+    case ActionKind::InsertAtLineEnd:
+        ExecuteInsertAtLine(action, true); break;
+        
+    default:
+        break;
     }
 }
 
@@ -270,4 +300,256 @@ bool Editor::SaveBuffer(const std::filesystem::path& path) {
     // throw std::runtime_error("Not implemented.");
 }
 
+void Editor::ExecuteOperator(const EditorAction& action) {
+    const Position start = window_.GetCursor();
+
+    if(action.linewise_) {
+        size_t r1 = start.row_;
+        size_t r2 = start.row_;
+        if(action.motion_.has_value()) {
+            Position end = ComputeMotionEnd(action);
+            r1 = std::min(start.row_, end.row_);
+            r2 = std::max(start.row_, end.row_);
+        } else if(action.count_ > 1) {
+            r2 = std::min(r1 + action.count_ - 1, buffer_.GetLineCount() - 1);
+        }
+
+        std::string text = buffer_.GetLines(r1, r2);
+        WriteRegister(action.reg_, text, true);
+
+        if(action.kind_ == ActionKind::Yank) {
+            window_.SetCursor(buffer_, {r1, 0}, false);
+            return;
+        }
+
+        if(action.kind_ == ActionKind::Change) {
+            for(size_t r = r2; r > r1; --r) 
+                buffer_.EraseLine(r);
+            buffer_.SetLine(r1, "");
+            window_.SetCursor(buffer_, {r1, 0}, true);
+            EnterInsert({r1, 0});
+            return;
+        }
+
+        if(action.kind_ == ActionKind::Delete) {
+            for(size_t r = r2 + 1; r-- > r1; ) 
+                buffer_.EraseLine(r);
+            size_t now_row = std::min(r1, buffer_.GetLineCount() - 1);
+            window_.SetCursor(buffer_, {now_row, 0}, false);
+            return;
+        }
+
+        return;
+    }
+    // ----- 2) charwise: dw / de / d$ / cw / yw ... -----
+    Position end = ComputeMotionEnd(action);
+
+    bool reserved = (end.row_ < start.row_) || (end.row_ == start.row_ && end.column_ < start.column_);
+    Position lo = start, hi = end;
+    if(reserved) std::swap(lo, hi);
+
+    if(MotionIsInclusive(*action.motion_)) {
+        const auto& line = buffer_.GetLineAt(hi.row_);
+        if(hi.column_ < line.size()) 
+            ++hi.column_;
+        else if(hi.row_ + 1 < buffer_.GetLineCount()) {
+            ++hi.row_; hi.column_ = 0;
+        }
+    }
+
+    std::string text = buffer_.GetRange(lo.row_, lo.column_, hi.row_, hi.column_);
+    WriteRegister(action.reg_, text, false);
+
+    if(action.kind_ == ActionKind::Yank) {
+        if(reserved) window_.SetCursor(buffer_, lo, false);
+        return;
+    }
+
+    buffer_.EraseRange(lo.row_, lo.column_, hi.row_, hi.column_);
+    window_.SetCursor(buffer_, lo, false);
+    
+    if(action.kind_ == ActionKind::Change) {
+        EnterInsert(window_.GetCursor());
+    }
+}
+
+Position Editor::ComputeMotionEnd(const EditorAction& action) const {
+    Window probe = window_;
+    probe.ApplyMotion(buffer_, *action.motion_, action.count_);
+    return probe.GetCursor();
+}
+
+bool Editor::MotionIsInclusive(Motion m) const {
+    switch(m) {
+        case Motion::WordEnd:
+        case Motion::BigWordEnd:
+        case Motion::LineEnd:
+        case Motion::MatchingBracket:
+            return true;
+        default:
+            return false;
+    }
+}
+
+void Editor::WriteRegister(char reg, std::string content, bool linewise) {
+    char key = (reg == 0) ? '"' : reg;
+    registers_[key] = Register{std::move(content), linewise}; 
+    if(key != '"') registers_['"'] = registers_[key];
+}
+
+void Editor::ExecutePut(const EditorAction& action) {
+    char key = action.reg_ == 0 ? '"' : action.reg_;
+    auto it = registers_.find(key);
+    // std::cerr << it -> second.content_; system("pause");
+    if(it == registers_.end() || it -> second.content_.empty()) return;
+    const Register r = it -> second;
+    Position p = window_.GetCursor();
+
+    // 行插入
+    if(r.linewise_) {
+        std::vector<std::string> lines;
+        std::string cur;
+        for(char c : r.content_) {
+            if(c == '\n') { lines.push_back(cur); cur.clear(); }
+            else cur += c;
+        }
+        lines.push_back(cur);
+        size_t insert_row = (action.ch_ == 'p') ? p.row_ + 1 : p.row_;
+        for(size_t i = 0; i < lines.size(); ++i) {
+            buffer_.InsertLine(insert_row + i, lines[i]);
+        }
+
+        const auto& first = lines.front();
+        size_t first_non_blank = 0;
+        while(first_non_blank < first.size()
+            && (first[first_non_blank] == ' ' || first[first_non_blank] == '\t'))
+            ++first_non_blank;
+        window_.SetCursor(buffer_, {insert_row, first_non_blank}, false);
+        return;
+    }
+    // 逐字符插入
+    size_t row = p.row_;
+    size_t col = p.column_;
+    if(action.ch_ == 'p' && !buffer_.GetLineAt(row).empty()) ++col;
+    for(char c : r.content_) {
+        if(c == '\n') {
+            buffer_.SplitLine(row, col);
+            ++row;
+            col = 0;
+        } else {
+            buffer_.InsertCharacter(row, col, c);
+            ++col;
+        }
+    }
+    // 光标落回插入的最后一个字符
+    if(col > 0) {
+        window_.SetCursor(buffer_, {row, col - 1}, false);
+    } else {
+        window_.SetCursor(buffer_, {row, 0}, false);
+    }
+}
+
+void Editor::ExecuteDeleteChar(const EditorAction& action, bool backward) {
+    size_t count = action.count_;
+    size_t row = window_.GetCursor().row_;
+    size_t col = window_.GetCursor().column_;
+    std::string removed;
+    for(size_t i = 0; i < count; ++i) {
+        if(backward) {
+            if(col == 0) {
+                if(row == 0) break;
+                removed = "\n" + removed;
+                buffer_.JoinLine(row); // 
+                --row;
+                col = buffer_.GetLineAt(row).size();
+            } else {
+                removed = buffer_.GetLineAt(row)[col - 1] + removed;
+                buffer_.EraseCharacter(row, col - 1);
+                --col;
+            }
+        } else {
+            if(col >= buffer_.GetLineAt(row).size()) {
+                if(row + 1 >= buffer_.GetLineCount()) return;
+                removed += '\n';
+                buffer_.JoinLine(row + 1);
+            } else {
+                removed += buffer_.GetLineAt(row)[col];
+                buffer_.EraseCharacter(row, col);
+            }
+        }
+    }
+
+    WriteRegister(action.reg_, removed, false);
+    window_.SetCursor(buffer_, {row, col}, false);
+}
+
+void Editor::ExecuteJoinLines(const EditorAction& action) {
+    size_t count = action.count_;
+    size_t times = (count <= 1) ? 1 : count - 1;
+    for(size_t i = 0; i < times; ++i) {
+        size_t row = window_.GetCursor().row_;
+        if(row + 1 >= buffer_.GetLineCount()) break;
+
+        const std::string& a = buffer_.GetLineAt(row);
+        const std::string& b = buffer_.GetLineAt(row + 1);
+        std::string merged = a;
+        if(!a.empty() && !b.empty()
+            && a.back() != ' ' && a.back() != '\t'
+            && b.front() != ' ' && b.front() != '\t')
+            merged += ' ';
+        merged += b;
+
+        buffer_.SetLine(row, merged);
+        buffer_.EraseLine(row + 1);
+    }
+
+    size_t row = window_.GetCursor().row_;
+
+    // J
+    if(row < buffer_.GetLineCount()) {
+        const auto& line = buffer_.GetLineAt(row);
+        window_.SetCursor(buffer_, {row, line.empty() ? 0 : line.size() - 1}, false);
+    }
+}
+
+void Editor::ExecuteToggleCase(const EditorAction& action) {
+    size_t row = window_.GetCursor().row_;
+    size_t col = window_.GetCursor().column_;
+    size_t n = action.count_;
+    std::string line = buffer_.GetLineAt(row);
+    for(size_t i = 0; i < n && col + i < line.size(); ++i) {
+        char& c = line[col + i];
+        if(std::islower(static_cast<unsigned char>(c)))
+            c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        else if(std::isupper(static_cast<unsigned char>(c)))
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    buffer_.SetLine(row, line);
+
+    //光标右移 n 格，夹到最后一个
+    size_t target = col + n;
+    if(!line.empty() && target >= line.size()) target = line.size() - 1;
+    window_.SetCursor(buffer_, {row, target}, false);
+}
+
+void Editor::ExecuteInsertLine(const EditorAction& action, bool above) {
+    size_t row = window_.GetCursor().row_;
+    size_t insert_row = above ? row : row + 1;
+    buffer_.InsertLine(insert_row, "");
+    EnterInsert({insert_row, 0});
+}
+
+void Editor::ExecuteInsertAtLine(const EditorAction& action, bool at_end) {
+    size_t row = window_.GetCursor().row_;
+    const auto& line = buffer_.GetLineAt(row);
+    if(at_end) {
+        // A
+        EnterInsert({row, line.size()});
+    } else {
+        // I : 第一个非空白
+        size_t col = 0;
+        while(col < line.size() && (line[col] == ' ' || line[col] == '\t')) ++col;
+        EnterInsert({row, col}); 
+    }
+}
 } // namespace sjtu

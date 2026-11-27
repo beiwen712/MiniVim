@@ -40,10 +40,30 @@ enum class Mode {
 
 //Basic中支持的四个移动方向,可以由hjkl等按键生成
 enum class Motion {
+    // Basic
     Left,
     Down,
     Up,
     Right,
+    // Advanced
+    LineStart,
+    LineFirstNonBlank,
+    LineEnd,
+
+    FileStart,
+    FileEnd,
+
+    WordForward,
+    WordEnd,
+    WordBackward,
+    WordEndBackward,
+
+    BigWordForward,
+    BigWordEnd,
+    BigWordBackward,
+    BigWordEndBackward,
+
+    MatchingBracket,
 };
 
 } // namespace sjtu

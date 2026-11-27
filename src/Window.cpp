@@ -3,9 +3,127 @@
 
 #include <algorithm>
 #include <cctype>
+#include <optional>
+#include <iostream>
 
 namespace sjtu {
 
+namespace{
+enum class CharClass { Space, Word, Punct };
+
+CharClass ClassOf(char c) {
+    auto uc = static_cast<unsigned char>(c);
+    if(c == ' ' || c == '\t') return CharClass::Space;
+    if(std::isalnum(uc) || c == '_') return CharClass::Word;
+    return CharClass::Punct;
+} 
+
+CharClass BigClassOf(char c) {
+    return (c == ' ' || c == '\t') ? CharClass::Space : CharClass::Word;
+}
+
+Position NextWordEnd(const Buffer& b, Position p, bool big) {
+    auto cls = big ? BigClassOf : ClassOf;
+    size_t row = p.row_, col = p.column_;
+
+    // 如果当前在词尾，则先往后走一步
+    // 负责跳到当前词词尾。
+    while(true) {
+        const auto& line = b.GetLineAt(row);
+        if(col < line.size() && cls(line[col]) != CharClass::Space) {
+            auto cur = cls(line[col]);
+            bool at_end = (col + 1 >= line.size()) || cls(line[col + 1]) != cur;
+            if(!at_end) {
+                while(col + 1 < line.size() && cls(line[col + 1]) == cur) ++col;
+                return {row, col};
+            }
+            ++col;
+        }
+
+        while(col < line.size() && cls(line[col]) == CharClass::Space) ++col;
+        if(col < line.size()) continue;
+        if(row + 1 >= b.GetLineCount()) return {row, line.empty() ? 0 : line.size() - 1};
+        ++row; col = 0;
+    }
+}
+
+Position PrevWordStart(const Buffer& b, Position p, bool big) {
+    auto cls = big ? BigClassOf : ClassOf;
+    size_t row = p.row_, col = p.column_;
+    while(true) {
+        const auto& line = b.GetLineAt(row);
+        if(col > 0) --col;
+        else {
+            if(row == 0) return {0, 0};
+            --row;
+            auto line = b.GetLineAt(row);
+            if(line.empty()) continue;
+            col = line.size(); 
+            if(col) --col;
+        }
+        
+        while(col > 0 && cls(b.GetLineAt(row)[col]) == CharClass::Space) --col;
+        if(cls(b.GetLineAt(row)[col]) != CharClass::Space) {
+            auto cur = cls(b.GetLineAt(row)[col]);
+            while(col > 0 && cls(b.GetLineAt(row)[col - 1]) == cur) --col;
+            return {row, col};
+        }
+    }
+}
+
+Position PrevWordEnd(const Buffer& b, Position p, bool big) {
+    auto cls = big ? BigClassOf : ClassOf;
+    size_t row = p.row_, col = p.column_;
+
+    auto step_back = [&]() -> bool {
+        if(col > 0) {--col; return true;}
+        while(row > 0) {
+            --row;
+            const auto& l = b.GetLineAt(row);
+            if(!l.empty()) {col = l.size() - 1; return true;}
+        }
+        return false;
+    };
+    if(!step_back()) return {0, 0};
+    const auto& line = b.GetLineAt(row);
+    if(cls(line[col]) != CharClass::Space) {
+        auto cur = cls(line[col]);
+        bool at_end = (col + 1 >= line.size()) || cls(line[col + 1]) != cur;
+        if(!at_end) {
+            while(col > 0 && cls(line[col - 1]) == cur) --col;
+            while(true) {
+                if(!step_back()) return {0, 0};
+                if(cls(b.GetLineAt(row)[col]) != CharClass::Space) break;
+            }
+        }
+    } else {
+        while(true) {
+            if(!step_back()) return {0, 0};
+            if(cls(b.GetLineAt(row)[col]) != CharClass::Space) break;
+        }
+    }
+    return {row, col};
+}
+Position NextWordStart(const Buffer& b, Position p, bool big) {
+    auto cls = big ? BigClassOf : ClassOf;
+    std::size_t row = p.row_, col = p.column_;
+    const std::size_t line_count = b.GetLineCount();
+
+    const auto& line = b.GetLineAt(row);
+    if(col < line.size() && cls(line[col]) != CharClass::Space) {
+        auto cur = cls(line[col]);
+        while(col < line.size() && cls(line[col]) == cur) ++col;
+    }
+    while(true) {
+        const auto& l = b.GetLineAt(row);
+        while(col < l.size() && cls(l[col]) == CharClass::Space) ++col;
+        if(col < l.size()) return {row, col};
+        if(row + 1 >= line_count) return {row, l.empty() ? 0 : l.size() - 1};
+        ++row; col = 0;
+    }
+}
+
+}
 
 void Window::Resize(ScreenSize terminal_size) {
     //底部留一行给命令或提示,其余作为正文区域;正文行数和列数都至少取1
@@ -19,19 +137,56 @@ void Window::ApplyMotion(const Buffer& buffer, Motion motion) {
     //1. 根据方向调用对应的移动函数,Basic中每次移动一步,在Advanced中你可以改变count/添加别的case
     //2. 将行列限制在Normal模式的合法范围内(Buffer应始终至少有一行)
     //3. 调整视口,让移动后的光标可见(EnsureCursorVisible)
+    ApplyMotion(buffer, motion, 1);
+
+}
+
+void Window::ApplyMotion(const Buffer& buffer, Motion motion, std::size_t count) {
+    if(count == 0) count = 1;
     switch(motion) {
         case Motion::Left:
-            MoveLeft(buffer, 1); break ;
+            MoveLeft(buffer, count); break ;
         case Motion::Right:
-            MoveRight(buffer, 1); break ;
+            MoveRight(buffer, count); break ;
         case Motion::Up:
-            MoveUp(buffer, 1); break ;
+            MoveUp(buffer, count); break ;
         case Motion::Down:
-            MoveDown(buffer, 1); break ;
+            MoveDown(buffer, count); break ;
+        case Motion::LineStart:
+            MoveLineStart(buffer); break;
+        case Motion::LineFirstNonBlank:
+            MoveFirstNonBlank(buffer); break;
+        case Motion::LineEnd:
+            MoveLineEnd(buffer); break;
+        case Motion::FileStart:
+            MoveFileStart(buffer); break;
+        case Motion::FileEnd:
+            MoveFileEnd(buffer); break;
+        //词移动
+        case Motion::WordForward:
+            MoveWordForward(buffer, count, false); break;
+        case Motion::BigWordForward:
+            MoveWordForward(buffer, count, true); break;
+        case Motion::WordEnd:
+            MoveWordEnd(buffer, count, false); break;
+        case Motion::BigWordEnd:
+            MoveWordEnd(buffer, count, true); break;
+        case Motion::WordBackward:
+            MoveWordBackward(buffer, count, false); break;
+        case Motion::BigWordBackward:
+            MoveWordBackward(buffer, count, true); break;
+        case Motion::WordEndBackward:
+            MoveWordEndBackward(buffer, count, false); break;
+        case Motion::BigWordEndBackward:
+            MoveWordEndBackward(buffer, count, true); break;
+        case Motion::MatchingBracket:
+            MoveMatchingBracket(buffer); break;
+        // ...
+        default:
+            break; //Advanced
     }
     // 2
     EnsureCursorVisible(buffer);
-    // throw std::runtime_error("Not implemented.");
 }
 
 void Window::EnsureCursorVisible(const Buffer& buffer) {
@@ -69,7 +224,7 @@ void Window::SetCursor(const Buffer& buffer, Position position, bool allow_line_
     cursor_.row_ = std::min(position.row_, buffer.GetLineCount()-1);
 
     size_t line_len = buffer.GetLineAt(cursor_.row_).size();
-    size_t max_col = allow_line_end ? line_len : (line_len==0 ? 0:line_len - 1);
+    size_t max_col = allow_line_end ? line_len : (line_len == 0 ? 0:line_len - 1);
     cursor_.column_ = std::min(position.column_, max_col);
     //2. 用新位置更新上下移动时的目标显示列
     desired_column_ = BufferColumnToRenderColumn(buffer.GetLineAt(cursor_.row_), cursor_.column_);
@@ -125,4 +280,154 @@ void Window::MoveDown(const Buffer& buffer, std::size_t count) {
     // throw std::runtime_error("Not implemented.");
 }
 
+// o / ^ / $
+void Window::ResetDesiredColumn(const Buffer& b) {
+    desired_column_ = BufferColumnToRenderColumn(b.GetLineAt(cursor_.row_), cursor_.column_);
+}
+
+void Window::MoveLineStart(const Buffer& b) {
+    cursor_.column_ = 0;
+    ResetDesiredColumn(b);
+}
+
+void Window::MoveFirstNonBlank(const Buffer& b) {
+    const auto& line = b.GetLineAt(cursor_.row_);
+    size_t i = 0;
+    while(i < line.size() && (line[i] == ' ' || line[i] == '\t')) ++i;
+    cursor_.column_ = i;
+    ResetDesiredColumn(b);
+}
+
+void Window::MoveLineEnd(const Buffer& b) {
+    const auto& line = b.GetLineAt(cursor_.row_);
+    cursor_.column_ = line.empty() ? 0 : line.size() - 1;
+    ResetDesiredColumn(b);
+}
+
+void Window::ClampCursor(const Buffer& b) {
+    const auto& line = b.GetLineAt(cursor_.row_);
+    size_t col = RenderColumnToBufferColumn(line, desired_column_);
+    size_t max_col = line.empty() ? 0 : line.size() - 1;
+    cursor_.column_ = std::min(col, max_col);
+} 
+void Window::MoveFileStart(const Buffer& b) {
+    cursor_.row_ = 0;
+    ClampCursor(b);
+}
+void Window::MoveFileEnd(const Buffer& b) {
+    cursor_.row_ = b.GetLineCount() - 1;
+    ClampCursor(b);
+}
+
+void Window::MoveWordForward(const Buffer& b, std::size_t count, bool big) {
+    if(count == 0) count = 1;
+    for(std::size_t i = 0; i < count; ++i)
+        cursor_ = NextWordStart(b, cursor_, big);
+    ResetDesiredColumn(b);
+    EnsureCursorVisible(b);
+}
+
+void Window::MoveWordEnd(const Buffer& b, std::size_t count, bool big) {
+    if(count == 0) count = 1;
+    for(std::size_t i = 0; i < count; ++i)
+        cursor_ = NextWordEnd(b, cursor_, big);
+    ResetDesiredColumn(b);
+    EnsureCursorVisible(b);
+}
+
+void Window::MoveWordBackward(const Buffer& b, std::size_t count, bool big) {
+    if(count == 0) count = 1;
+    for(std::size_t i = 0; i < count; ++i)
+        cursor_ = PrevWordStart(b, cursor_, big);
+    ResetDesiredColumn(b);
+    EnsureCursorVisible(b);
+}
+
+void Window::MoveWordEndBackward(const Buffer& b, std::size_t count, bool big) {
+    if(count == 0) count = 1;
+    for(std::size_t i = 0; i < count; ++i)
+        cursor_ = PrevWordEnd(b, cursor_, big);
+    ResetDesiredColumn(b);
+    EnsureCursorVisible(b);
+}
+void Window::MoveMatchingBracket(const Buffer& b) {
+    static const std::string opens = "([{";
+    static const std::string closes = ")]}";
+    size_t row = cursor_.row_;
+    size_t col = cursor_.column_;
+    std::optional<Position> start;
+    char ch = 0;
+    while(row < b.GetLineCount()) {
+        const auto& line = b.GetLineAt(row);
+        while(col < line.size()) {
+            if(opens.find(line[col]) != std::string::npos ||
+            closes.find(line[col]) != std::string::npos) {
+                start = Position{row, col};
+                ch = line[col];
+                break;
+            }
+            ++col;
+        }
+        if(start) break;
+        ++row;
+        col = 0;
+    }
+    if(!start) return;
+
+    bool forward = opens.find(ch) != std::string::npos;
+    char target = ch;
+    char match = '\0';
+    if(forward) {
+        match = closes[opens.find(ch)];
+    } else {
+        match = opens[closes.find(ch)];
+    }
+
+    size_t depth = 0;
+    if(forward) {
+        for(size_t r = start->row_; r < b.GetLineCount(); ++r) {
+            const auto& line = b.GetLineAt(r);
+            size_t c = (r == start->row_) ? start->column_ : 0;
+            for(; c < line.size(); ++c) {
+                if(line[c] == target) ++depth;
+                else if(line[c] == match) {
+                    if(depth == 1) {
+                        cursor_ = {r, c};
+                        ResetDesiredColumn(b);
+                        EnsureCursorVisible(b);
+                        return;
+                    }
+                    --depth;
+                }
+            }
+        }
+    } else {
+        size_t r = start->row_;
+        size_t c = start->column_;
+        while(true) {
+            const auto& line = b.GetLineAt(r);
+            if(line[c] == target) ++depth;
+            else if(line[c] == match) {
+                if(depth == 1) {
+                    cursor_ = {r, c};
+                    ResetDesiredColumn(b);
+                    EnsureCursorVisible(b);
+                    return;
+                }
+                --depth;
+            }
+            if(c > 0) {
+                --c;
+            } else {
+                while(true) {
+                    // 跳过空行
+                    if(r == 0) return;
+                    --r;
+                    c = b.GetLineAt(r).size();
+                    if(c > 0) {--c; break;}
+                }
+            }
+        }
+    }
+}
 } // namespace sjtu

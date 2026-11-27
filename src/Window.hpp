@@ -18,6 +18,7 @@ public:
     void Resize(ScreenSize terminal_size);
 
     void ApplyMotion(const Buffer& buffer, Motion motion);
+    void ApplyMotion(const Buffer& buffer, Motion motion, std::size_t count); //Advanced
 
     void EnsureCursorVisible(const Buffer& buffer);
 
@@ -31,6 +32,20 @@ private:
     void MoveRight(const Buffer& buffer, size_t count);
     void MoveUp(const Buffer& buffer, size_t count);
     void MoveDown(const Buffer& buffer, size_t count);
+    //Advanced
+    void MoveWordForward(const Buffer& buffer, std::size_t count, bool big);
+    void MoveWordEnd(const Buffer& buffer, std::size_t count, bool big);
+    void MoveWordBackward(const Buffer& buffer, std::size_t count, bool big);
+    void MoveWordEndBackward(const Buffer& buffer, std::size_t count, bool big);
+    void MoveLineStart(const Buffer& buffer);
+    void MoveFirstNonBlank(const Buffer& buffer);
+    void MoveLineEnd(const Buffer& buffer);
+    void MoveFileStart(const Buffer& buffer);
+    void MoveFileEnd(const Buffer& buffer);
+    void MoveMatchingBracket(const Buffer& buffer);
+    void ClampCursor(const Buffer& buffer); // 光标夹到合法列
+
+    void ResetDesiredColumn(const Buffer& buffer);
 
     Position cursor_{}; //Buffer中的光标位置
     Viewport viewport_{}; //正文可见区域及其滚动偏移

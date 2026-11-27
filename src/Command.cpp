@@ -1,6 +1,19 @@
 #include "Command.hpp"
 namespace sjtu {
-
+namespace {
+    bool MotionIsLinewise(Motion m) {
+        switch(m) {
+            case Motion::Up:
+            case Motion::Down:
+            case Motion::FileStart:
+            case Motion::FileEnd:
+                return true;
+            default:
+                return false;
+        }
+    }
+}
+/*
 EditorAction NormalModeParser::Feed(KeyEvent key) {
     //根据传入的key生成Action,在Basic部分中你应该直接调用GenerateMotion
     if (key.code_ == KeyCode::Escape) {
@@ -47,8 +60,10 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
     //虽然不要求这些按键,但是我们给你的Terminal.hpp可以处理这些你键盘上的特殊按键并把他们放在了keycode里
     //在Vim中,它们对应着hjkl.
 
+
     return {};
-}
+} 
+*/
 
 
 EditorAction NormalModeParser::GenerateMotion(Motion motion) {
@@ -57,6 +72,186 @@ EditorAction NormalModeParser::GenerateMotion(Motion motion) {
 
 EditorAction NormalModeParser::GenerateCommand(ActionKind kind) {
     return {kind, std::nullopt};
+}
+// Advanced 
+void NormalModeParser::ResetAll() { // 重置状态机
+    count_accum_ = 0;
+    pending_op_.reset();
+    pending_reg_ = 0;
+    prefix_ = Prefix::None;
+}
+
+size_t NormalModeParser::TakeCount() {
+    size_t c = (count_accum_ == 0) ? 1 : count_accum_;
+    count_accum_ = 0;
+    return c;
+}
+
+std::optional<Motion> NormalModeParser::TranslateMotion(char ch) { //本质翻译
+    switch(ch) {
+        case 'h': return Motion::Left;
+        case 'j': return Motion::Down;
+        case 'k': return Motion::Up;
+        case 'l': return Motion::Right;
+
+        case 'w': return Motion::WordForward;
+        case 'W': return Motion::BigWordForward;
+        case 'e': return Motion::WordEnd;
+        case 'E': return Motion::BigWordEnd;
+        case 'b': return Motion::WordBackward;
+        case 'B': return Motion::BigWordBackward;
+        case '0': return Motion::LineStart;
+        case '^': return Motion::LineFirstNonBlank;
+        case '$': return Motion::LineEnd;
+        case 'G': return Motion::FileEnd;
+        case '%': return Motion::MatchingBracket;
+        default: return std::nullopt;
+    }
+
+    
+}
+EditorAction NormalModeParser::MakeMotion(Motion m, size_t count) {
+    EditorAction a;
+    a.kind_ = ActionKind::Move;
+    a.motion_ = m;
+    a.count_ = count;
+    a.linewise_ = MotionIsLinewise(m);
+    return a;
+}
+
+EditorAction NormalModeParser::MakeCommand(ActionKind kind, size_t count) {
+    EditorAction a;
+    a.kind_ = kind;
+    a.count_ = count;
+    return a;
+}
+
+EditorAction NormalModeParser::TranslateCommand(char ch) {
+    size_t count = TakeCount();
+    switch(ch) {
+        case 'i': return MakeCommand(ActionKind::InsertBefore, count);
+        case 'a': return MakeCommand(ActionKind::InsertAfter, count);
+        case ':': return MakeCommand(ActionKind::EnterCommandLine, count);
+        // ...
+        // x/X/~/J/p/P/u/Ctrl-r/v
+        case 'x': return MakeCommand(ActionKind::DeleteChar, count);
+        case 'X': return MakeCommand(ActionKind::DeleteCharBackward, count);
+        case 'J': return MakeCommand(ActionKind::JoinLines, count);
+        case '~': return MakeCommand(ActionKind::ToggleCase, count);
+        case 'o': return MakeCommand(ActionKind::InsertLineBelow, count);
+        case 'O': return MakeCommand(ActionKind::InsertLineAbove, count);
+        case 'I': return MakeCommand(ActionKind::InsertAtLineStart, count);
+        case 'A': return MakeCommand(ActionKind::InsertAtLineEnd, count);
+        case 'p': {
+            auto a = MakeCommand(ActionKind::Put, count);
+            a.ch_ = 'p';
+            return a;
+        }
+        case 'P': {
+            auto a = MakeCommand(ActionKind::Put, count);
+            a.ch_ = 'P';
+            return a;
+        }
+        default:
+            ResetAll();
+            return {};
+    }
+}
+EditorAction NormalModeParser::Feed(KeyEvent key) {
+    // 1) ESC: 清空所有 pending
+    if(key.code_ == KeyCode::Escape) {
+        ResetAll();
+        return {};
+    }
+    // 2)
+    if(key.code_ != KeyCode::Character) {
+        if(pending_op_.has_value() || prefix_ != Prefix::None || count_accum_ > 0) {
+            return {};
+        }
+        switch(key.code_) {
+            case KeyCode::ArrowLeft: return MakeMotion(Motion::Left, 1);
+            case KeyCode::ArrowRight: return MakeMotion(Motion::Right, 1);
+            case KeyCode::ArrowUp: return MakeMotion(Motion::Up, 1);
+            case KeyCode::ArrowDown: return MakeMotion(Motion::Down, 1);
+            default: return {};
+        }
+    }
+
+    char ch = key.value_;
+    // 数字积累，特判 0 
+    if((ch >= '1' && ch <= '9') || ((ch == '0') && count_accum_ > 0)) {
+        count_accum_ = count_accum_ * 10 + static_cast<size_t>(ch - '0');
+        return {};
+    }
+    
+    if(prefix_ == Prefix::Replace) {
+        prefix_ = Prefix::None;
+        EditorAction a; 
+        a.kind_ = ActionKind::ReplaceChar;
+        a.ch_ = ch;
+        a.count_ = TakeCount();
+        return a;
+    }
+
+    if(prefix_ == Prefix::Register) {
+        pending_reg_ = ch;
+        prefix_ = Prefix::None;
+        return {};
+    }
+
+    if(prefix_ == Prefix::G) {
+        prefix_ = Prefix::None;
+        if(ch == 'g') return MakeMotion(Motion::FileStart, TakeCount());
+        if(ch == 'e') return MakeMotion(Motion::WordEndBackward, TakeCount());
+        if(ch == 'E') return MakeMotion(Motion::BigWordEndBackward, TakeCount());
+        ResetAll();
+        return {};
+    }
+    // 5) 起始前缀
+    if(ch == '"') { prefix_ = Prefix::Register; return {};}
+    if(ch == 'r') { prefix_ = Prefix::Replace; return {};}
+    if(ch == 'g') { prefix_ = Prefix::G; return {};}
+
+    // 6) 操作符
+    if(ch == 'd' || ch == 'c' || ch == 'y') {
+        ActionKind op = (ch == 'd') ? ActionKind::Delete
+                      : (ch == 'c') ? ActionKind::Change
+                      : ActionKind::Yank;
+        if(pending_op_.has_value()) {
+            // dd / cc / yy
+            EditorAction a;
+            a.kind_ = *pending_op_;
+            a.reg_ = pending_reg_;
+            a.count_ = TakeCount();
+            a.linewise_ = true;
+            ResetAll();
+            return a;
+        }
+        pending_op_ = op;
+        return {};
+    }
+    // 7) 待定操作符
+    if(pending_op_.has_value()) {
+        auto m = TranslateMotion(ch);
+        if(m.has_value()) {
+            EditorAction a;
+            a.kind_ = *pending_op_;
+            a.motion_ = *m;
+            a.reg_ = pending_reg_;
+            a.count_ = TakeCount();
+            a.linewise_ = MotionIsLinewise(*m);
+            ResetAll();
+            return a;
+        }
+        ResetAll();
+        return {};
+    }
+    // 8) 普通 motion
+    if(auto m = TranslateMotion(ch); m.has_value()) {
+        return MakeMotion(*m, TakeCount());
+    }
+    // 9) 普通 command
+    return TranslateCommand(ch);
 }
 
 } // namespace sjtu

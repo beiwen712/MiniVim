@@ -2,6 +2,7 @@
 #define MINIVIM_BUFFER_HPP
 
 #include <filesystem>
+#include <string>
 #include <vector>
 
 namespace sjtu {
@@ -29,12 +30,27 @@ public:
     void Save();
     void SaveAs(const std::filesystem::path& path);
 
+    // 行级接口
+    void InsertLine(std::size_t row, const std::string& content);
+    void EraseLine(std::size_t row);
+    void SetLine(std::size_t, const std::string& content);
+    // 区间接口
+    std::string GetRange(std::size_t r1, std::size_t c1,
+                         std::size_t r2, std::size_t c2) const;
+    void EraseRange(std::size_t r1, std::size_t c1,
+                    std::size_t r2, std::size_t c2);
+    std::string GetLines(std::size_t r1, std::size_t r2) const;
+
+    // undo 快照
+    std::vector<std::string> Snapshot() const;
+    void Restore(std::vector<std::string> lines);              
+
 private:
     void WriteTo(const std::filesystem::path& path) const;
 
     std::vector<std::string> lines_; //文件每行的字符内容,不包含末尾换行符
     std::filesystem::path path_;    //打开文件的路径
-    bool modified;
+    bool modified = false;
 };
 
 } // namespace sjtu
