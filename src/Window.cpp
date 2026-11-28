@@ -363,35 +363,49 @@ void Window::MoveFileEnd(const Buffer& b, size_t count) {
 
 void Window::MoveWordForward(const Buffer& b, std::size_t count, bool big) {
     if(count == 0) count = 1;
-    for(std::size_t i = 0; i < count; ++i)
-        cursor_ = NextWordStart(b, cursor_, big);
+    for(std::size_t i = 0; i < count; ++i) {
+        Position next = NextWordStart(b, cursor_, big);
+        if(next.row_ == cursor_.row_ && next.column_ == cursor_.column_) break;
+        cursor_ = next;
+    }
+        
     ResetDesiredColumn(b);
     EnsureCursorVisible(b);
 }
 
 void Window::MoveWordEnd(const Buffer& b, std::size_t count, bool big) {
-    if(count == 0) count = 1;
-    for(std::size_t i = 0; i < count; ++i)
-        cursor_ = NextWordEnd(b, cursor_, big);
+    if (count == 0) count = 1;
+    for (std::size_t i = 0; i < count; ++i) {
+        Position next = NextWordEnd(b, cursor_, big);
+        if (next.row_ == cursor_.row_ && next.column_ == cursor_.column_) break;
+        cursor_ = next;
+    }
     ResetDesiredColumn(b);
     EnsureCursorVisible(b);
 }
 
 void Window::MoveWordBackward(const Buffer& b, std::size_t count, bool big) {
-    if(count == 0) count = 1;
-    for(std::size_t i = 0; i < count; ++i)
-        cursor_ = PrevWordStart(b, cursor_, big);
+    if (count == 0) count = 1;
+    for (std::size_t i = 0; i < count; ++i) {
+        Position next = PrevWordStart(b, cursor_, big);
+        if (next.row_ == cursor_.row_ && next.column_ == cursor_.column_) break;
+        cursor_ = next;
+    }
     ResetDesiredColumn(b);
     EnsureCursorVisible(b);
 }
 
 void Window::MoveWordEndBackward(const Buffer& b, std::size_t count, bool big) {
-    if(count == 0) count = 1;
-    for(std::size_t i = 0; i < count; ++i)
-        cursor_ = PrevWordEnd(b, cursor_, big);
+    if (count == 0) count = 1;
+    for (std::size_t i = 0; i < count; ++i) {
+        Position next = PrevWordEnd(b, cursor_, big);
+        if (next.row_ == cursor_.row_ && next.column_ == cursor_.column_) break;
+        cursor_ = next;
+    }
     ResetDesiredColumn(b);
     EnsureCursorVisible(b);
 }
+
 void Window::MoveMatchingBracket(const Buffer& b) {
     static const std::string opens = "([{";
     static const std::string closes = ")]}";
