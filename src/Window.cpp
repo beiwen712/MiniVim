@@ -157,6 +157,7 @@ void Window::ApplyMotion(const Buffer& buffer, Motion motion, std::size_t count)
         case Motion::LineFirstNonBlank:
             MoveFirstNonBlank(buffer); break;
         case Motion::LineEnd:
+            if(count > 1) MoveDown(buffer, count - 1);
             MoveLineEnd(buffer); break;
         case Motion::FileStart:
             MoveFileStart(buffer); break;
@@ -307,7 +308,7 @@ void Window::MoveFirstNonBlank(const Buffer& b) {
 void Window::MoveLineEnd(const Buffer& b) {
     const auto& line = b.GetLineAt(cursor_.row_);
     cursor_.column_ = line.empty() ? 0 : line.size() - 1;
-    ResetDesiredColumn(b);
+    desired_column_ = std::numeric_limits<size_t>::max();
 }
 
 void Window::ClampCursor(const Buffer& b) {
