@@ -157,7 +157,13 @@ void Window::ApplyMotion(const Buffer& buffer, Motion motion, std::size_t count)
         case Motion::LineFirstNonBlank:
             MoveFirstNonBlank(buffer); break;
         case Motion::LineEnd:
-            if(count > 1) MoveDown(buffer, count - 1);
+            if(count > 1) {
+                if(cursor_.row_ + 1 >= buffer.GetLineCount()) {
+                    desired_column_ = std::numeric_limits<size_t>::max();
+                    break;
+                }
+                MoveDown(buffer, count - 1);
+            }
             MoveLineEnd(buffer); break;
         case Motion::FileStart:
             MoveFileStart(buffer); break;
@@ -297,9 +303,9 @@ void Window::MoveLineStart(const Buffer& b) {
 void Window::MoveFirstNonBlank(const Buffer& b) {
     const auto& line = b.GetLineAt(cursor_.row_);
     size_t i = 0;
-    while(i < line.size() && (line[i] == ' ' || line[i] == '\t')) ++i;
+    while(i < line.size() && (line[i] == ' ')) ++i;
     if(i >= line.size()) {
-        i = 0;
+        i = line.size() ? line.size() - 1 : 0;
     }
     cursor_.column_ = i;
     ResetDesiredColumn(b);
