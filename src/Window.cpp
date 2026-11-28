@@ -166,9 +166,9 @@ void Window::ApplyMotion(const Buffer& buffer, Motion motion, std::size_t count)
             }
             MoveLineEnd(buffer); break;
         case Motion::FileStart:
-            MoveFileStart(buffer); break;
+            MoveFileStart(buffer, count); break;
         case Motion::FileEnd:
-            MoveFileEnd(buffer); break;
+            MoveFileEnd(buffer, count); break;
         //词移动
         case Motion::WordForward:
             MoveWordForward(buffer, count, false); break;
@@ -338,12 +338,20 @@ void Window::ClampCursor(const Buffer& b) {
     size_t max_col = line.empty() ? 0 : line.size() - 1;
     cursor_.column_ = std::min(col, max_col);
 } 
-void Window::MoveFileStart(const Buffer& b) {
-    cursor_.row_ = 0;
+void Window::MoveFileStart(const Buffer& b, size_t count) {
+    if(count <= 1) {
+        cursor_.row_ = 0;
+    } else {
+        cursor_.row_ = std::min(count - 1, b.GetLineCount() - 1);
+    }
     ClampCursor(b);
 }
-void Window::MoveFileEnd(const Buffer& b) {
-    cursor_.row_ = b.GetLineCount() - 1;
+void Window::MoveFileEnd(const Buffer& b, size_t count) {
+    if(count <= 1) {
+        cursor_.row_ = b.GetLineCount() - 1;
+    } else {
+        cursor_.row_ = std::min(count - 1, b.GetLineCount() - 1);
+    }
     ClampCursor(b);
 }
 

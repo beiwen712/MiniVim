@@ -40,8 +40,8 @@ private:
     void MoveLineStart(const Buffer& buffer);
     void MoveFirstNonBlank(const Buffer& buffer);
     void MoveLineEnd(const Buffer& buffer);
-    void MoveFileStart(const Buffer& buffer);
-    void MoveFileEnd(const Buffer& buffer);
+    void MoveFileStart(const Buffer& buffer, size_t count);
+    void MoveFileEnd(const Buffer& buffer, size_t count);
     void MoveMatchingBracket(const Buffer& buffer);
     void ClampCursor(const Buffer& buffer); // 光标夹到合法列
 
