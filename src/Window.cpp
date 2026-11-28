@@ -26,14 +26,17 @@ Position NextWordEnd(const Buffer& b, Position p, bool big) {
     auto cls = big ? BigClassOf : ClassOf;
     size_t row = p.row_, col = p.column_;
     const size_t line_count = b.GetLineCount();
-
-    while (true) {
+    {
         const auto& line = b.GetLineAt(row);
         if (col < line.size() && cls(line[col]) != CharClass::Space) {
             auto cur = cls(line[col]);
             bool at_end = (col + 1 >= line.size()) || cls(line[col + 1]) != cur;
             if (at_end) ++col;
         }
+    }
+    
+    while (true) {
+        const auto& line = b.GetLineAt(row);
         while (col < line.size() && cls(line[col]) == CharClass::Space) ++col;
         if (col < line.size()) {
             auto cur = cls(line[col]);
