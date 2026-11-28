@@ -59,9 +59,9 @@ void Editor::RefreshScreen() {
     window_.EnsureCursorVisible(buffer_);
     //2. 把当前模式、命令和提示打包成RenderState
     RenderState state;
-    state.mode_=mode_;
-    state.command_=command_;
-    state.message_=message_;
+    state.mode_ = mode_;
+    state.command_ = command_;
+    state.message_ = message_;
     //3. 让Renderer生成一帧字符串,再交给Terminal输出
     terminal_.WriteOutput(renderer_.Render(buffer_, window_, state));
     //这里是你唯一需要调用Terminal中的接口的地方,请调用WriteOutput

@@ -25,24 +25,25 @@ CharClass BigClassOf(char c) {
 Position NextWordEnd(const Buffer& b, Position p, bool big) {
     auto cls = big ? BigClassOf : ClassOf;
     size_t row = p.row_, col = p.column_;
+    const size_t line_count = b.GetLineCount();
 
-    // 如果当前在词尾，则先往后走一步
-    // 负责跳到当前词词尾。
-    while(true) {
+    while (true) {
         const auto& line = b.GetLineAt(row);
-        if(col < line.size() && cls(line[col]) != CharClass::Space) {
+        if (col < line.size() && cls(line[col]) != CharClass::Space) {
             auto cur = cls(line[col]);
             bool at_end = (col + 1 >= line.size()) || cls(line[col + 1]) != cur;
-            if(!at_end) {
-                while(col + 1 < line.size() && cls(line[col + 1]) == cur) ++col;
-                return {row, col};
-            }
-            ++col;
+            if (at_end) ++col;
         }
-
-        while(col < line.size() && cls(line[col]) == CharClass::Space) ++col;
-        if(col < line.size()) continue;
-        if(row + 1 >= b.GetLineCount()) return {row, line.empty() ? 0 : line.size() - 1};
+        while (col < line.size() && cls(line[col]) == CharClass::Space) ++col;
+        if (col < line.size()) {
+            auto cur = cls(line[col]);
+            while (col + 1 < line.size() && cls(line[col + 1]) == cur) ++col;
+            return {row, col};
+        }
+        if (row + 1 >= line_count) {
+            const auto& last = b.GetLineAt(line_count - 1);
+            return {line_count - 1, last.empty() ? 0 : last.size() - 1};
+        }
         ++row; col = 0;
     }
 }
@@ -114,13 +115,19 @@ Position NextWordStart(const Buffer& b, Position p, bool big) {
         auto cur = cls(line[col]);
         while(col < line.size() && cls(line[col]) == cur) ++col;
     }
-    while(true) {
+
+    while(col < line.size() && cls(line[col]) == CharClass::Space) ++col;
+    if(col < line.size()) return {row, col};
+    
+    while(row + 1 < line_count) {
+        ++row; col = 0;
         const auto& l = b.GetLineAt(row);
+        if(l.empty()) return {row, 0};
         while(col < l.size() && cls(l[col]) == CharClass::Space) ++col;
         if(col < l.size()) return {row, col};
-        if(row + 1 >= line_count) return {row, l.empty() ? 0 : l.size() - 1};
-        ++row; col = 0;
     }
+    const auto& last = b.GetLineAt(line_count - 1);
+    return {line_count - 1, last.empty() ? 0 : last.size() - 1};
 }
 
 }
@@ -317,8 +324,8 @@ void Window::MoveLineStart(const Buffer& b) {
 void Window::MoveFirstNonBlank(const Buffer& b) {
     const auto& line = b.GetLineAt(cursor_.row_);
     size_t i = 0;
-    // ? || line[i] == '\t'
-    while(i < line.size() && (line[i] == ' ')) ++i;
+    // ?
+    while(i < line.size() && (line[i] == ' ' || line[i] == '\t')) ++i;
     if(i >= line.size()) {
         i = line.size() ? line.size() - 1 : 0;
     }
