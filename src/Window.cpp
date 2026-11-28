@@ -344,7 +344,7 @@ void Window::MoveFileStart(const Buffer& b, size_t count) {
     } else {
         cursor_.row_ = std::min(count - 1, b.GetLineCount() - 1);
     }
-    ClampCursor(b);
+    MoveFirstNonBlank(b);
 }
 void Window::MoveFileEnd(const Buffer& b, size_t count) {
     if(count <= 1) {
@@ -352,7 +352,7 @@ void Window::MoveFileEnd(const Buffer& b, size_t count) {
     } else {
         cursor_.row_ = std::min(count - 1, b.GetLineCount() - 1);
     }
-    ClampCursor(b);
+    MoveFirstNonBlank(b);
 }
 
 void Window::MoveWordForward(const Buffer& b, std::size_t count, bool big) {
