@@ -1,4 +1,5 @@
 #include "Command.hpp"
+#include <limits>
 namespace sjtu {
 namespace {
     bool MotionIsLinewise(Motion m) {
@@ -180,8 +181,13 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
     char ch = key.value_;
     // 数字积累，特判 0 
     if((ch >= '1' && ch <= '9') || ((ch == '0') && count_accum_ > 0)) {
-        count_accum_ = count_accum_ * 10 + static_cast<size_t>(ch - '0');
-        if(count_accum_ >= 1000000000000) while(1);
+        const size_t digit = static_cast<size_t>(ch - '0');
+        const size_t max = std::numeric_limits<size_t>::max();
+        if(count_accum_ > (max - digit) / 10) {
+            count_accum_ = max;
+        } else {
+            count_accum_ = count_accum_ * 10 + digit;
+        }
         return {};
     }
     
