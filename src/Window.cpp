@@ -299,7 +299,7 @@ void Window::MoveFirstNonBlank(const Buffer& b) {
     size_t i = 0;
     while(i < line.size() && (line[i] == ' ' || line[i] == '\t')) ++i;
     if(i >= line.size()) {
-        i = line.empty() ? 0 : line.size() - 1;
+        i = 0;
     }
     cursor_.column_ = i;
     ResetDesiredColumn(b);
