@@ -199,7 +199,7 @@ void Window::EnsureCursorVisible(const Buffer& buffer) {
     }
 
     const std::string& line = buffer.GetLineAt(cursor_.row_);
-    size_t cursor_render_col = BufferColumnToRenderColumn(line, cursor_.column_);
+    size_t cursor_render_col = BufferColumnToRenderColumn(line, cursor_.column_) + 1;
 
     if(cursor_render_col < viewport_.left_) { // 向左
         viewport_.left_ = cursor_render_col;
