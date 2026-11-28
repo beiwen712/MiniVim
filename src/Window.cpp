@@ -52,7 +52,7 @@ Position PrevWordStart(const Buffer& b, Position p, bool big) {
     auto cls = big ? BigClassOf : ClassOf;
     size_t row = p.row_, col = p.column_;
     while(true) {
-        const auto& line = b.GetLineAt(row);
+        
         if(col > 0) --col;
         else {
             if(row == 0) return {0, 0};
@@ -62,6 +62,7 @@ Position PrevWordStart(const Buffer& b, Position p, bool big) {
             col = line.size(); 
             if(col) --col;
         }
+        const auto& line = b.GetLineAt(row);
         if(line.empty()) return {row, 0};
 
         while(col > 0 && cls(line[col]) == CharClass::Space) --col;
