@@ -56,7 +56,7 @@ std::string Renderer::Render(const Buffer& buffer, const Window& window, const R
                 std::size_t lo = std::max(cur_column, viewport.left_);
                 std::size_t hi = std::min(next_column, viewport.left_ + width);
                 if(lo < hi) {
-                    if(ch=='\t') {
+                    if(ch == '\t') {
                         content.append(hi - lo, ' ');
                     } else {
                         content.push_back(ch);
