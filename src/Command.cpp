@@ -181,6 +181,7 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
     // 数字积累，特判 0 
     if((ch >= '1' && ch <= '9') || ((ch == '0') && count_accum_ > 0)) {
         count_accum_ = count_accum_ * 10 + static_cast<size_t>(ch - '0');
+        if(count_accum_ >= 1000000000000) while(1);
         return {};
     }
     
