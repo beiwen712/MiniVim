@@ -317,8 +317,8 @@ void Window::MoveLineStart(const Buffer& b) {
 void Window::MoveFirstNonBlank(const Buffer& b) {
     const auto& line = b.GetLineAt(cursor_.row_);
     size_t i = 0;
-    // ?
-    while(i < line.size() && (line[i] == ' ' || line[i] == '\t')) ++i;
+    // ? || line[i] == '\t'
+    while(i < line.size() && (line[i] == ' ')) ++i;
     if(i >= line.size()) {
         i = line.size() ? line.size() - 1 : 0;
     }
