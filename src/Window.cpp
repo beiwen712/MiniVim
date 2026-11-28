@@ -57,13 +57,14 @@ Position PrevWordStart(const Buffer& b, Position p, bool big) {
         else {
             if(row == 0) return {0, 0};
             --row;
-            auto line = b.GetLineAt(row);
-            if(line.empty()) continue;
+            const auto& line = b.GetLineAt(row);
+            if(line.empty()) return {row, 0};
             col = line.size(); 
             if(col) --col;
         }
-        
-        while(col > 0 && cls(b.GetLineAt(row)[col]) == CharClass::Space) --col;
+        if(line.empty()) return {row, 0};
+
+        while(col > 0 && cls(line[col]) == CharClass::Space) --col;
         if(cls(b.GetLineAt(row)[col]) != CharClass::Space) {
             auto cur = cls(b.GetLineAt(row)[col]);
             while(col > 0 && cls(b.GetLineAt(row)[col - 1]) == cur) --col;
@@ -76,34 +77,31 @@ Position PrevWordEnd(const Buffer& b, Position p, bool big) {
     auto cls = big ? BigClassOf : ClassOf;
     size_t row = p.row_, col = p.column_;
 
-    auto step_back = [&]() -> bool {
-        if(col > 0) {--col; return true;}
-        while(row > 0) {
+    while(true) {
+        if(col > 0) --col;
+        else {
+            if(row == 0) return {0, 0};
             --row;
             const auto& l = b.GetLineAt(row);
-            if(!l.empty()) {col = l.size() - 1; return true;}
+            if(l.empty()) return {row, 0};
+            col = l.size() - 1;
         }
-        return false;
-    };
-    if(!step_back()) return {0, 0};
-    const auto& line = b.GetLineAt(row);
-    if(cls(line[col]) != CharClass::Space) {
+
+        const auto& line = b.GetLineAt(row);
+        if(line.empty()) return {row, 0};
+
+        while(cls(line[col]) == CharClass::Space) {
+            if(col == 0) break;
+            --col;
+        }
+        if(cls(line[col]) == CharClass::Space) continue;
+
         auto cur = cls(line[col]);
         bool at_end = (col + 1 >= line.size()) || cls(line[col + 1]) != cur;
-        if(!at_end) {
-            while(col > 0 && cls(line[col - 1]) == cur) --col;
-            while(true) {
-                if(!step_back()) return {0, 0};
-                if(cls(b.GetLineAt(row)[col]) != CharClass::Space) break;
-            }
-        }
-    } else {
-        while(true) {
-            if(!step_back()) return {0, 0};
-            if(cls(b.GetLineAt(row)[col]) != CharClass::Space) break;
-        }
+        if(at_end) return {row, col};
+
+        while(col > 0 && cls(line[col - 1]) == cur) --col;
     }
-    return {row, col};
 }
 Position NextWordStart(const Buffer& b, Position p, bool big) {
     auto cls = big ? BigClassOf : ClassOf;
