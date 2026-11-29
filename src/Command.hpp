@@ -57,6 +57,7 @@ struct EditorAction {
     //这时候就会遇到按键的pending,比如dw,你可以先构造一个EditorAction存储kind_=Delete,等用户输入motion后令motion=w.
     //在Advanced部分中你很可能需要添加新的字段,比如std::optional<Count> count_{};
     std::size_t count_{1};
+    bool has_count_{false};
     char reg_{0};
     bool linewise_{false};
     char ch_{0};
@@ -78,6 +79,7 @@ private:
     EditorAction GenerateCommand(ActionKind kind);
     // --- 状态机 ---
     size_t count_accum_ = 0; // 出现的数字
+    bool has_explicit_count_ = false; // 是否输入数字
     std::optional<ActionKind> pending_op_; // 挂起的 d/c/y
     char pending_reg_ = 0; // "a 里的 a 
     enum class Prefix {None, G, Register, Replace } prefix_ = Prefix::None;

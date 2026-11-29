@@ -84,6 +84,7 @@ void NormalModeParser::ResetAll() { // 重置状态机
 
 size_t NormalModeParser::TakeCount() {
     size_t c = (count_accum_ == 0) ? 1 : count_accum_;
+    has_explicit_count_ = (count_accum_ != 0);
     count_accum_ = 0;
     return c;
 }
@@ -116,6 +117,7 @@ EditorAction NormalModeParser::MakeMotion(Motion m, size_t count) {
     a.kind_ = ActionKind::Move;
     a.motion_ = m;
     a.count_ = count;
+    a.has_count_ = (count != 1) || has_explicit_count_;
     a.linewise_ = MotionIsLinewise(m);
     return a;
 }

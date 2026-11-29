@@ -146,11 +146,11 @@ void Window::ApplyMotion(const Buffer& buffer, Motion motion) {
     //1. 根据方向调用对应的移动函数,Basic中每次移动一步,在Advanced中你可以改变count/添加别的case
     //2. 将行列限制在Normal模式的合法范围内(Buffer应始终至少有一行)
     //3. 调整视口,让移动后的光标可见(EnsureCursorVisible)
-    ApplyMotion(buffer, motion, 1);
+    ApplyMotion(buffer, motion, 1, false);
 
 }
 
-void Window::ApplyMotion(const Buffer& buffer, Motion motion, std::size_t count) {
+void Window::ApplyMotion(const Buffer& buffer, Motion motion, std::size_t count, bool has_count) {
     if(count == 0) count = 1;
     switch(motion) {
         case Motion::Left:
@@ -175,9 +175,9 @@ void Window::ApplyMotion(const Buffer& buffer, Motion motion, std::size_t count)
             }
             MoveLineEnd(buffer); break;
         case Motion::FileStart:
-            MoveFileStart(buffer, count); break;
+            MoveFileStart(buffer, count, has_count); break;
         case Motion::FileEnd:
-            MoveFileEnd(buffer, count); break;
+            MoveFileEnd(buffer, count, has_count); break;
         //词移动
         case Motion::WordForward:
             MoveWordForward(buffer, count, false); break;
@@ -196,7 +196,7 @@ void Window::ApplyMotion(const Buffer& buffer, Motion motion, std::size_t count)
         case Motion::BigWordEndBackward:
             MoveWordEndBackward(buffer, count, true); break;
         case Motion::MatchingBracket: 
-            if(count > 1) {
+            if(has_count) {
                 MovePercent(buffer, count);
             } else {
                 MoveMatchingBracket(buffer);
@@ -357,20 +357,24 @@ void Window::ClampCursor(const Buffer& b) {
     size_t max_col = line.empty() ? 0 : line.size() - 1;
     cursor_.column_ = std::min(col, max_col);
 } 
-void Window::MoveFileStart(const Buffer& b, size_t count) {
-    if(count <= 1) {
-        cursor_.row_ = 0;
+void Window::MoveFileStart(const Buffer& b, size_t count, bool has_count) {
+    size_t row;
+    if(!has_count) {
+        row = 0;
     } else {
-        cursor_.row_ = std::min(count - 1, b.GetLineCount() - 1);
+        row = std::min(count - 1, b.GetLineCount() - 1);
     }
+    cursor_.row_ = row;
     MoveFirstNonBlank(b);
 }
-void Window::MoveFileEnd(const Buffer& b, size_t count) {
-    if(count <= 1) {
-        cursor_.row_ = b.GetLineCount() - 1;
+void Window::MoveFileEnd(const Buffer& b, size_t count, bool has_count) {
+    size_t row;
+    if(!has_count) {
+        row = b.GetLineCount() - 1;
     } else {
-        cursor_.row_ = std::min(count - 1, b.GetLineCount() - 1);
+        row = std::min(count - 1, b.GetLineCount() - 1);
     }
+    cursor_.row_ = row;
     MoveFirstNonBlank(b);
 }
 
@@ -501,9 +505,10 @@ void Window::MoveMatchingBracket(const Buffer& b) {
 }
 
 void Window::MovePercent(const Buffer& b, size_t count) {
+    if(count == 0 || count > 100) return;
     size_t total = b.GetLineCount();
     size_t target;
-    if(count >= 100) {
+    if(count == 100) {
         target = total;
     } else {
         target = (count * total + 99) / 100;

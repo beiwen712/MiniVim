@@ -100,7 +100,7 @@ void Editor::Execute(const EditorAction& action) {
         return;
     case ActionKind::Move:
         if(action.motion_.has_value())
-            window_.ApplyMotion(buffer_, *action.motion_, action.count_);
+            window_.ApplyMotion(buffer_, *action.motion_, action.count_, action.has_count_);
         //交给Window吧
         return;
     case ActionKind::InsertBefore:
@@ -443,7 +443,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
 
 Position Editor::ComputeMotionEnd(const EditorAction& action) const {
     Window probe = window_;
-    probe.ApplyMotion(buffer_, *action.motion_, action.count_);
+    probe.ApplyMotion(buffer_, *action.motion_, action.count_, action.has_count_);
     return probe.GetCursor();
 }
 
