@@ -81,7 +81,7 @@ void Buffer::InsertCharacter(std::size_t row, std::size_t column, char value) {
 void Buffer::EraseCharacter(std::size_t row, std::size_t column) {
    //在第row行第col列删除一个value
    if(row >= lines_.size()) return ;
-   if(column > lines_[row].size()) return ;
+   if(column >= lines_[row].size()) return ;
 
     lines_[row].erase(lines_[row].begin() + static_cast<ptrdiff_t>(column));
     modified = true;

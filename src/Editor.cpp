@@ -526,8 +526,10 @@ void Editor::ExecuteDeleteChar(const EditorAction& action, bool backward) {
         if(backward) {
             if(col == 0) {
                 if(row == 0) break;
+                //第一个字符/空行无效果
+                return;
                 removed = "\n" + removed;
-                buffer_.JoinLine(row); // 
+                buffer_.JoinLine(row - 1); // 
                 --row;
                 col = buffer_.GetLineAt(row).size();
             } else {
@@ -537,9 +539,10 @@ void Editor::ExecuteDeleteChar(const EditorAction& action, bool backward) {
             }
         } else {
             if(col >= buffer_.GetLineAt(row).size()) {
+                return; // 当前行空行，无效果
                 if(row + 1 >= buffer_.GetLineCount()) return;
                 removed += '\n';
-                buffer_.JoinLine(row + 1);
+                buffer_.JoinLine(row);
             } else {
                 removed += buffer_.GetLineAt(row)[col];
                 buffer_.EraseCharacter(row, col);
