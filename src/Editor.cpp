@@ -546,6 +546,9 @@ void Editor::ExecuteDeleteChar(const EditorAction& action, bool backward) {
             removed += buffer_.GetLineAt(row)[col];
             buffer_.EraseCharacter(row, col);
         }
+        size_t new_size = buffer_.GetLineAt(row).size();
+        if(col >= new_size) 
+            col = new_size ? new_size - 1 : 0;
     }
 
     WriteRegister(action.reg_, removed, false);

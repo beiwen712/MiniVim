@@ -195,8 +195,13 @@ void Window::ApplyMotion(const Buffer& buffer, Motion motion, std::size_t count)
             MoveWordEndBackward(buffer, count, false); break;
         case Motion::BigWordEndBackward:
             MoveWordEndBackward(buffer, count, true); break;
-        case Motion::MatchingBracket:
-            MoveMatchingBracket(buffer); break;
+        case Motion::MatchingBracket: 
+            if(count > 1) {
+                MovePercent(buffer, count);
+            } else {
+                MoveMatchingBracket(buffer);
+            }
+            break;
         // ...
         default:
             break; //Advanced
@@ -262,6 +267,7 @@ void Window::SetCursor(const Buffer& buffer, Position position, bool allow_line_
     //2. 用新位置更新上下移动时的目标显示列
     desired_column_ = BufferColumnToRenderColumn(buffer.GetLineAt(cursor_.row_), cursor_.column_);
     //3. 调整视口,保证光标可见
+    ResetDesiredColumn(buffer);
     EnsureCursorVisible(buffer);
     // throw std::runtime_error("Not implemented.");
 }
