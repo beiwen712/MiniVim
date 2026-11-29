@@ -53,6 +53,13 @@ inline size_t BufferColumnToRenderColumn(std::string_view line, size_t buffer_co
     return column;
 }
 
+inline size_t BufferColumnToCursorColumn(std::string_view line, size_t buffer_column) {
+    if(line.empty()) return 0;
+    if(buffer_column >= line.size()) buffer_column = line.size() - 1;
+    size_t start = BufferColumnToRenderColumn(line, buffer_column);
+    return NextScreenColumn(start, line[buffer_column]) - 1;
+}
+
 } 
 
 #endif // MINIVIM_TEXT_LAYOUT_HPP
