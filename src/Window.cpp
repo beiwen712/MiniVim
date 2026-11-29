@@ -267,7 +267,7 @@ void Window::SetCursor(const Buffer& buffer, Position position, bool allow_line_
     //2. 用新位置更新上下移动时的目标显示列
     desired_column_ = BufferColumnToRenderColumn(buffer.GetLineAt(cursor_.row_), cursor_.column_);
     //3. 调整视口,保证光标可见
-    ResetDesiredColumn(buffer);
+    // ResetDesiredColumn(buffer);
     EnsureCursorVisible(buffer);
     // throw std::runtime_error("Not implemented.");
 }
@@ -275,9 +275,11 @@ void Window::SetCursor(const Buffer& buffer, Position position, bool allow_line_
 
 void Window::MoveLeft(const Buffer& buffer, std::size_t count) {
     //向左移动count个字符,最多到行首,并更新目标显示列
-    if(cursor_.column_ >= count) cursor_.column_ -= count;
-    else cursor_.column_ = 0;
-    desired_column_ = BufferColumnToRenderColumn(buffer.GetLineAt(cursor_.row_), cursor_.column_);
+    const auto& line = buffer.GetLineAt(cursor_.row_);
+    size_t old = cursor_.column_;
+    cursor_.column_ = (cursor_.column_ >= count) ? cursor_.column_ - count : 0;
+    if(cursor_.column_ != old)
+        desired_column_ = BufferColumnToRenderColumn(buffer.GetLineAt(cursor_.row_), cursor_.column_);
     // throw std::runtime_error("Not implemented.");
 }
 
@@ -285,8 +287,10 @@ void Window::MoveRight(const Buffer& buffer, std::size_t count) {
     //向右移动count个字符,最多到最后一个字符,并更新目标显示列
     size_t line_len = buffer.GetLineAt(cursor_.row_).size();
     size_t max_col = (line_len==0) ? 0 : line_len - 1;
+    size_t old = cursor_.column_;
     cursor_.column_ = std::min(cursor_.column_ + count, max_col);
-    desired_column_ = BufferColumnToRenderColumn(buffer.GetLineAt(cursor_.row_), cursor_.column_);
+    if(old != cursor_.column_)
+        desired_column_ = BufferColumnToRenderColumn(buffer.GetLineAt(cursor_.row_), cursor_.column_);
     // throw std::runtime_error("Not implemented.");
 }
 
