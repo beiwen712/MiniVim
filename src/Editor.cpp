@@ -524,7 +524,7 @@ void Editor::ExecuteDeleteChar(const EditorAction& action, bool backward) {
     std::string removed;
     if(backward) {
         if(col == 0) {
-            WriteRegister(action.reg_, "", false);
+            // WriteRegister(action.reg_, "", false);
             window_.SetCursor(buffer_, {row, col}, false);
             return;
         }
@@ -537,11 +537,11 @@ void Editor::ExecuteDeleteChar(const EditorAction& action, bool backward) {
     } else {
         size_t line_size = buffer_.GetLineAt(row).size();
         if(col >= line_size) {
-            WriteRegister(action.reg_, "", false);
+            // WriteRegister(action.reg_, "", false);
             window_.SetCursor(buffer_, {row, col}, false);
             return;
         }
-        size_t actual = std::min(count, line_size -col);
+        size_t actual = std::min(count, line_size - col);
         for(size_t i = 0; i < actual; ++i) {
             removed += buffer_.GetLineAt(row)[col];
             buffer_.EraseCharacter(row, col);
