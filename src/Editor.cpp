@@ -228,14 +228,24 @@ void Editor::LeaveInsert() {
 
 void Editor::ReplayInsert() {
     if(insert_state_.count_ <= 1) return;
-    if(insert_state_.kind_ != InsertState::Kind::Normal) {
+    if(insert_state_.kind_ == InsertState::Kind::LineBelow) {
         size_t start_row = insert_state_.start_.row_;
         const std::string content = buffer_.GetLineAt(start_row);
         for(size_t i = 1; i < insert_state_.count_; ++i) {
-            buffer_.SetLine(start_row + i, content);
+            buffer_.InsertLine(start_row + i, content);
         }
         window_.SetCursor(buffer_,
-            {start_row + insert_state_.count_ - 1, content.size()}, true);
+            {start_row + insert_state_.count_ - 1, 
+            content.empty() ? 0 : content.size() - 1}, false);
+    } else if(insert_state_.kind_ == InsertState::Kind::LineAbove) {
+        size_t start_row = insert_state_.start_.row_;
+        const std::string content = buffer_.GetLineAt(start_row);
+        for(size_t i = 1; i < insert_state_.count_; ++i) {
+            buffer_.InsertLine(start_row, content);
+        }
+        window_.SetCursor(buffer_,
+            {start_row + insert_state_.count_ - 1, 
+            content.empty() ? 0 : content.size() - 1}, false);
     } else {
         Position cur = window_.GetCursor();
         std::string text = buffer_.GetRange(
