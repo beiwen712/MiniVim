@@ -31,6 +31,60 @@ std::string Trim(std::string value) {
 
 //判断是否为ASCII可打印字符,Tab由插入模式另外处理
 bool IsPrintable(char value) { return value >= 0x20U && value < 0x7FU; }
+Position FindNext(const Buffer& b, Position start, const std::string& pattern, bool forward, bool include_current) {
+    const size_t total = b.GetLineCount();
+    if(pattern.empty() || total == 0) return start;
+
+    Position cur = start;
+    bool first = true;
+    size_t visited = 0;
+    while(visited <= total) {
+        const auto& line = b.GetLineAt(cur.row_);
+        if(forward) {
+            size_t from = 0;
+            if(first) {
+                from = include_current ? cur.column_ : cur.column_ + 1;
+            } else {
+                from = 0;
+            }
+            if(from <= line.size()) {
+                size_t pos = line.find(pattern, from);
+                if(pos != std::string::npos) return {cur.row_, pos};
+            }
+        } else {
+            size_t from = 0;
+            bool do_search = true;
+            if(first) {
+                if(include_current) {
+                    from = cur.column_;
+                } else {
+                    if(cur.column_ == 0) {
+                        do_search = false;
+                    } else {
+                        from = cur.column_ - 1;
+                    }
+                }
+            } else {
+                from = line.empty() ? 0 : line.size() - 1;
+            }
+            if(do_search) {
+                size_t pos = line.rfind(pattern, from);
+                if(pos != std::string::npos) return {cur.row_, pos};
+            }
+        }
+        if(forward) {
+            cur = {(cur.row_ + 1) % total, 0};
+        } else {
+            if(cur.row_ == 0) {
+                cur = {total - 1, b.GetLineAt(total - 1).size()};
+            } else {
+                cur = {cur.row_ - 1, b.GetLineAt(cur.row_ - 1).size()};
+            }
+        }
+        first = false; ++visited;
+    }
+    return start;
+}
 
 } // namespace
 
@@ -150,6 +204,23 @@ void Editor::Execute(const EditorAction& action) {
     case ActionKind::InsertAtLineEnd:
         ExecuteInsertAtLine(action, true); break;
         
+    case ActionKind::SearchForward:
+    case ActionKind::SearchBackward:
+        mode_ = Mode::CommandLine;
+        command_.clear();
+        message_.clear();
+        search_mode_ = true;
+        search_input_.clear();
+        search_.forward_ = (action.kind_ == ActionKind::SearchForward);
+        break;
+    case ActionKind::SearchNext:
+        if(search_.valid_ && !search_.pattern_.empty())
+            SearchJump(action.count_, search_.forward_, false);
+        break;
+    case ActionKind::SearchPrev:
+        if(search_.valid_ && !search_.pattern_.empty())
+            SearchJump(action.count_, !search_.forward_, false);
+        break;
     default:
         break;
     }
@@ -292,7 +363,13 @@ void Editor::HandleCommandLine(KeyEvent key) {
     }
     //Escape取消命令,Enter执行命令,Backspace/Delete删除末尾字符,可打印字符追加到末尾
     if(key.code_ == KeyCode::Enter) {
-        ExecuteCommandLine();
+        if(search_mode_) {
+            ExecuteSearch();
+            LeaveCommandLine();
+            search_mode_ = false;
+        } else {
+            ExecuteCommandLine();
+        }
         return ;
     }
     //注意空命令不能再删除字符
@@ -628,5 +705,30 @@ void Editor::ExecuteInsertAtLine(const EditorAction& action, bool at_end) {
         while(col < line.size() && (line[col] == ' ' || line[col] == '\t')) ++col;
         EnterInsert({row, col}, count); 
     }
+}
+
+void Editor::ExecuteSearch() {
+    if(command_.empty()) {
+        if(!search_.valid_) return;
+    } else {
+        search_.pattern_ = command_;
+        search_.valid_ = true;
+    }
+    SearchJump(1, search_.forward_, true);
+}
+
+void Editor::SearchJump(size_t count, bool forward, bool include_current) {
+    if(!search_.valid_ || search_.pattern_.empty()) return;
+    if(count == 0) count = 1;
+    Position pos = window_.GetCursor();
+    for(size_t i = 0; i < count; ++i) {
+        bool first = (i == 0);
+        Position found = FindNext(buffer_, pos, search_.pattern_, forward, first && include_current);
+        if(!(first && include_current) && found.row_ == pos.row_ && found.column_ == pos.column_) {
+            break;
+        }
+        pos = found;
+    }
+    window_.SetCursor(buffer_, pos, false);
 }
 } // namespace sjtu

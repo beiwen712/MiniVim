@@ -78,6 +78,17 @@ private:
     };
     std::map<char, Register> registers_;
 
+    struct SearchState {
+        std::string pattern_;
+        bool forward_{true}; // '/' = true, '?' = false
+        bool valid_{false};
+    };
+    bool search_mode_{false};
+    SearchState search_;
+    std::string search_input_;
+    void ExecuteSearch();
+    void SearchJump(size_t count, bool forward, bool include_current);
+
     void ExecuteOperator(const EditorAction& action);
     Position ComputeMotionEnd(const EditorAction& action) const;
     bool MotionIsInclusive(Motion m) const;

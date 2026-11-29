@@ -47,6 +47,12 @@ enum class ActionKind {
     // x / X
     DeleteChar,
     DeleteCharBackward,
+
+    //搜索
+    SearchForward, // /
+    SearchBackward, // ?
+    SearchNext, // n
+    SearchPrev, // N
 };
 
 //EditorAction是在NormalMode下我们的Editor真正收到的指令,在Editor中会根据传入的Action的不同让各模块做出对应的处理

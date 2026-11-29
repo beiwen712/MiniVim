@@ -155,6 +155,11 @@ EditorAction NormalModeParser::TranslateCommand(char ch) {
             a.ch_ = 'P';
             return a;
         }
+
+        case '/': return MakeCommand(ActionKind::SearchForward, count);
+        case '?': return MakeCommand(ActionKind::SearchBackward, count);
+        case 'n': return MakeCommand(ActionKind::SearchNext, count);
+        case 'N': return MakeCommand(ActionKind::SearchPrev, count);
         default:
             ResetAll();
             return {};
