@@ -174,6 +174,7 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
             case KeyCode::ArrowRight: return MakeMotion(Motion::Right, 1);
             case KeyCode::ArrowUp: return MakeMotion(Motion::Up, 1);
             case KeyCode::ArrowDown: return MakeMotion(Motion::Down, 1);
+            case KeyCode::Delete: return MakeCommand(ActionKind::DeleteChar, 1);
             default: return {};
         }
     }

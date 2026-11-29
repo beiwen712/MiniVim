@@ -181,6 +181,19 @@ void Editor::HandleInsert(KeyEvent key) {
             window_.SetCursor(buffer_, Position{p.row_ - 1, prev_len}, true);
         }
     }
+    // Add:Del分支
+    if(key.code_ == KeyCode::Delete) {
+        Position p = window_.GetCursor();
+        const auto& line = buffer_.GetLineAt(p.row_);
+        if(p.column_ < line.size()) {
+            buffer_.EraseCharacter(p.row_, p.column_);
+            window_.SetCursor(buffer_, p, true);
+        } else if(p.row_ + 1 < buffer_.GetLineCount()) {
+            buffer_.JoinLine(p.row_ + 1);
+            window_.SetCursor(buffer_, p, true);
+        }
+        return;
+    }
     //4. 可打印字符和Tab插入当前位置,光标向后移动一列
     if(key.code_ == KeyCode::Character) {
         if(key.value_ == '\t') {
