@@ -581,9 +581,10 @@ void Editor::ExecuteInsertLine(const EditorAction& action, bool above) {
     size_t row = window_.GetCursor().row_;
     size_t count = action.count_ > 0 ? action.count_ : 1;
     size_t insert_row = above ? row : row + 1;
-    for(size_t i = 0; i < count; ++i) {
+/*    for(size_t i = 0; i < count; ++i) {
         buffer_.InsertLine(insert_row + i, "");
-    }
+    }*/
+    buffer_.InsertLine(insert_row, "");
     EnterInsert({insert_row, 0}, count, above ? InsertState::Kind::LineAbove : InsertState::Kind::LineBelow);
 }
 
