@@ -116,6 +116,7 @@ void Editor::RefreshScreen() {
     state.mode_ = mode_;
     state.command_ = command_;
     state.message_ = message_;
+    state.search_prompt_ = search_mode_ ? (search_.forward_ ? '/' : '?') : ':';
     //3. 让Renderer生成一帧字符串,再交给Terminal输出
     terminal_.WriteOutput(renderer_.Render(buffer_, window_, state));
     //这里是你唯一需要调用Terminal中的接口的地方,请调用WriteOutput
@@ -724,7 +725,7 @@ void Editor::SearchJump(size_t count, bool forward, bool include_current) {
     for(size_t i = 0; i < count; ++i) {
         bool first = (i == 0);
         Position found = FindNext(buffer_, pos, search_.pattern_, forward, first && include_current);
-        if(!(first && include_current) && found.row_ == pos.row_ && found.column_ == pos.column_) {
+        if(found.row_ == pos.row_ && found.column_ == pos.column_) {
             break;
         }
         pos = found;

@@ -19,6 +19,8 @@ struct RenderState {
     Mode mode_{Mode::Normal};
     std::string command_;
     std::string message_;
+
+    char search_prompt_{':'}; // '/' '?' ':'
 };
 
 class Renderer {

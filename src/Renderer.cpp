@@ -74,7 +74,7 @@ std::string Renderer::Render(const Buffer& buffer, const Window& window, const R
 
     std::string bottom;
     if (state.mode_ == Mode::CommandLine) {
-        bottom = ":" + state.command_;
+        bottom = std::string(1, state.search_prompt_) + state.command_;
     } else if (!state.message_.empty()) {
         bottom = state.message_;
     } else if (state.mode_ == Mode::Insert) {
