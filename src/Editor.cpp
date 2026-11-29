@@ -522,31 +522,29 @@ void Editor::ExecuteDeleteChar(const EditorAction& action, bool backward) {
     size_t row = window_.GetCursor().row_;
     size_t col = window_.GetCursor().column_;
     std::string removed;
-    for(size_t i = 0; i < count; ++i) {
-        if(backward) {
-            if(col == 0) {
-                if(row == 0) break;
-                //第一个字符/空行无效果
-                return;
-                removed = "\n" + removed;
-                buffer_.JoinLine(row - 1); // 
-                --row;
-                col = buffer_.GetLineAt(row).size();
-            } else {
-                removed = buffer_.GetLineAt(row)[col - 1] + removed;
-                buffer_.EraseCharacter(row, col - 1);
-                --col;
-            }
-        } else {
-            if(col >= buffer_.GetLineAt(row).size()) {
-                return; // 当前行空行，无效果
-                if(row + 1 >= buffer_.GetLineCount()) return;
-                removed += '\n';
-                buffer_.JoinLine(row);
-            } else {
-                removed += buffer_.GetLineAt(row)[col];
-                buffer_.EraseCharacter(row, col);
-            }
+    if(backward) {
+        if(col == 0) {
+            WriteRegister(action.reg_, "", false);
+            window_.SetCursor(buffer_, {row, col}, false);
+            return;
+        }
+        size_t actual = std::min(count, col);
+        for(size_t i = 0; i < actual; ++i) {
+            removed = buffer_.GetLineAt(row)[col - 1 - i] + removed;
+            buffer_.EraseCharacter(row, col - 1 - i);
+        }
+        col -= actual;
+    } else {
+        size_t line_size = buffer_.GetLineAt(row).size();
+        if(col >= line_size) {
+            WriteRegister(action.reg_, "", false);
+            window_.SetCursor(buffer_, {row, col}, false);
+            return;
+        }
+        size_t actual = std::min(count, line_size -col);
+        for(size_t i = 0; i < actual; ++i) {
+            removed += buffer_.GetLineAt(row)[col];
+            buffer_.EraseCharacter(row, col);
         }
     }
 
