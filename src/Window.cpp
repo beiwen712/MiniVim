@@ -489,4 +489,24 @@ void Window::MoveMatchingBracket(const Buffer& b) {
         }
     }
 }
+
+void Window::MovePercent(const Buffer& b, size_t count) {
+    size_t total = b.GetLineCount();
+    size_t target;
+    if(count >= 100) {
+        target = total;
+    } else {
+        target = (count * total + 99) / 100;
+    }
+    if(target == 0) target = 1;
+    if(target > total) target = total;
+    cursor_.row_ = target - 1;
+    const auto& line = b.GetLineAt(cursor_.row_);
+    size_t i = 0;
+    while(i < line.size() && (line[i] == ' ' || line[i] == '\t')) ++i;
+    if(i >= line.size()) i = line.empty() ? 0 : line.size() - 1;
+    cursor_.column_ = i;
+    ResetDesiredColumn(b);
+    EnsureCursorVisible(b);
+}
 } // namespace sjtu

@@ -105,7 +105,7 @@ void Editor::Execute(const EditorAction& action) {
         return;
     case ActionKind::InsertBefore:
         // throw std::runtime_error("???");
-        EnterInsert(window_.GetCursor());
+        EnterInsert(window_.GetCursor(), action.count_);
         //进入InsertMode,Editor自己就有对应方法
         return;
     case ActionKind::InsertAfter: {
@@ -114,7 +114,7 @@ void Editor::Execute(const EditorAction& action) {
         if(!line.empty()) {
             p.column_ += 1;
         }
-        EnterInsert(p);
+        EnterInsert(p, action.count_);
         //从当前Char之后进入InsertMode
         //特判:如果Buffer表示当前Cursor所在的行是空的怎么办?
         return;
@@ -195,9 +195,14 @@ void Editor::HandleInsert(KeyEvent key) {
     //修改内容后记得同步Window中的光标,插入模式允许光标位于line.size()
     // throw std::runtime_error("Not implemented.");
 }
-void Editor::EnterInsert(Position position) {
+void Editor::EnterInsert(Position position, size_t count, InsertState::Kind kind) {
     //切换到Insert模式,设置插入位置并清除旧提示;允许光标停在行尾字符之后
     
+    insert_state_.active_ = true;
+    insert_state_.start_ = position;
+    insert_state_.count_ = (count == 0) ? 1 : count;
+    insert_state_.kind_ = kind;
+
     mode_ = Mode::Insert;
     message_.clear();
     window_.SetCursor(buffer_, position, true);
@@ -207,6 +212,13 @@ void Editor::EnterInsert(Position position) {
 
 void Editor::LeaveInsert() {
     //从插入位置回到Normal模式的字符位置:不在行首时先左移一列,再限制光标范围
+    if(insert_state_.active_ && insert_state_.count_ > 1) {
+        ReplayInsert();
+    }
+    insert_state_.active_ = false;
+    insert_state_.count_ = 1;
+    insert_state_.kind_ = InsertState::Kind::Normal;
+
     mode_ = Mode::Normal;
     Position p = window_.GetCursor();
     if(p.column_ > 0 ) p.column_ -= 1;
@@ -214,6 +226,39 @@ void Editor::LeaveInsert() {
     // throw std::runtime_error("Not implemented.");
 }
 
+void Editor::ReplayInsert() {
+    if(insert_state_.count_ <= 1) return;
+    if(insert_state_.kind_ != InsertState::Kind::Normal) {
+        size_t start_row = insert_state_.start_.row_;
+        const std::string content = buffer_.GetLineAt(start_row);
+        for(size_t i = 1; i < insert_state_.count_; ++i) {
+            buffer_.SetLine(start_row + i, content);
+        }
+        window_.SetCursor(buffer_,
+            {start_row + insert_state_.count_ - 1, content.size()}, true);
+    } else {
+        Position cur = window_.GetCursor();
+        std::string text = buffer_.GetRange(
+            insert_state_.start_.row_, insert_state_.start_.column_,
+            cur.row_, cur.column_
+        );
+        for(size_t i = 1; i < insert_state_.count_; ++i) {
+            size_t row = cur.row_;
+            size_t col = cur.column_;
+            for(char c : text) {
+                if(c == '\n') {
+                    buffer_.SplitLine(row, col);
+                    ++row; col = 0;
+                } else {
+                    buffer_.InsertCharacter(row, col, c);
+                    ++col;
+                }
+            }
+            cur = {row, col};
+        }
+        window_.SetCursor(buffer_, cur, true);
+    }
+}
 
 
 void Editor::HandleCommandLine(KeyEvent key) {
@@ -534,22 +579,26 @@ void Editor::ExecuteToggleCase(const EditorAction& action) {
 
 void Editor::ExecuteInsertLine(const EditorAction& action, bool above) {
     size_t row = window_.GetCursor().row_;
+    size_t count = action.count_ > 0 ? action.count_ : 1;
     size_t insert_row = above ? row : row + 1;
-    buffer_.InsertLine(insert_row, "");
-    EnterInsert({insert_row, 0});
+    for(size_t i = 0; i < count; ++i) {
+        buffer_.InsertLine(insert_row + i, "");
+    }
+    EnterInsert({insert_row, 0}, count, above ? InsertState::Kind::LineAbove : InsertState::Kind::LineBelow);
 }
 
 void Editor::ExecuteInsertAtLine(const EditorAction& action, bool at_end) {
     size_t row = window_.GetCursor().row_;
     const auto& line = buffer_.GetLineAt(row);
+    size_t count = action.count_ > 0 ? action.count_ : 1;
     if(at_end) {
         // A
-        EnterInsert({row, line.size()});
+        EnterInsert({row, line.size()}, count);
     } else {
         // I : 第一个非空白
         size_t col = 0;
         while(col < line.size() && (line[col] == ' ' || line[col] == '\t')) ++col;
-        EnterInsert({row, col}); 
+        EnterInsert({row, col}, count); 
     }
 }
 } // namespace sjtu

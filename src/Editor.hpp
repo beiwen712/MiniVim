@@ -30,6 +30,14 @@ public:
     bool IsRunning() const noexcept;
 
 private:
+    struct InsertState { 
+        bool active_{false};
+        Position start_;
+        size_t count_{1};
+        enum class Kind { Normal, LineBelow, LineAbove } kind_{Kind::Normal};
+    };
+    InsertState insert_state_;
+    void ReplayInsert();
     //屏幕刷新,生成新的一帧,在Run循环中第一个调用
     void RefreshScreen();
 
@@ -42,7 +50,7 @@ private:
     //ProcessKey的下属函数之一,Editor在InsertMode下对于KeyEvent的处理逻辑
     //FAQ:为啥InsertMode和CommandMode的处理直接属于Editor.hpp/cpp,而NormalMode则分出去一个单独的文件(Command.hpp/cpp)?
     //NormalMode的命令解析部分比较复杂所以我们单独解析,而这两部分逻辑需要Editor直接统筹全局其他模块且比较简明
-    void EnterInsert(Position position);
+    void EnterInsert(Position position, size_t count = 1, InsertState::Kind kind = InsertState::Kind::Normal);
     void LeaveInsert();
     void HandleInsert(KeyEvent key);
 
@@ -81,6 +89,8 @@ private:
     void ExecuteJoinLines(const EditorAction& action);
     void ExecuteInsertLine(const EditorAction& action, bool above);
     void ExecuteInsertAtLine(const EditorAction& action, bool at_end);
+
+
 };
 
 } // namespace sjtu

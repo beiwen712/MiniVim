@@ -43,6 +43,7 @@ private:
     void MoveFileStart(const Buffer& buffer, size_t count);
     void MoveFileEnd(const Buffer& buffer, size_t count);
     void MoveMatchingBracket(const Buffer& buffer);
+    void MovePercent(const Buffer& buffer, size_t count);
     void ClampCursor(const Buffer& buffer); // 光标夹到合法列
 
     void ResetDesiredColumn(const Buffer& buffer);
