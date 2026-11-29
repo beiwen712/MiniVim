@@ -91,11 +91,11 @@ std::string Renderer::Render(const Buffer& buffer, const Window& window, const R
         cursor_column = 1 + state.command_.size();
     } else {
          Position cursor = window.GetCursor();
-        cursor_row = (cursor.row_ >= viewport.top_) ? cursor.row_ -viewport.top_ : 0;
+        cursor_row = (cursor.row_ >= viewport.top_) ? cursor.row_ - viewport.top_ : 0;
         //计算cursor_row和cursor_column即可    
         if(cursor.row_ < buffer.GetLineCount()) {
             const std::string &line = buffer.GetLineAt(cursor.row_);
-            std::size_t display_column = BufferColumnToRenderColumn(line, cursor.column_);
+            std::size_t display_column = state.mode_ == Mode::Normal ? BufferColumnToCursorColumn(line, cursor.column_) : BufferColumnToRenderColumn(line, cursor.column_);
             cursor_column = (display_column >= viewport.left_) ? display_column - viewport.left_ : 0;  
         }
     }
