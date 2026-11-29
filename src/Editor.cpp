@@ -189,7 +189,7 @@ void Editor::HandleInsert(KeyEvent key) {
             buffer_.EraseCharacter(p.row_, p.column_);
             window_.SetCursor(buffer_, p, true);
         } else if(p.row_ + 1 < buffer_.GetLineCount()) {
-            buffer_.JoinLine(p.row_ + 1);
+            buffer_.JoinLine(p.row_);
             window_.SetCursor(buffer_, p, true);
         }
         return;
