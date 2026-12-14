@@ -450,7 +450,12 @@ void Editor::ExecuteOperator(const EditorAction& action) {
     const Position start = window_.GetCursor();
 
     EditorAction effective_action = action; // cw -> ce
-
+    if(effective_action.motion_.has_value() &&
+        *effective_action.motion_ == Motion::LineEnd &&
+        effective_action.count_ > 1 &&
+        start.row_ + 1 >= buffer_.GetLineCount()) {
+        return;
+    }
     if(!effective_action.linewise_ &&
         effective_action.kind_ == ActionKind::Change &&
         effective_action.motion_.has_value()) {
