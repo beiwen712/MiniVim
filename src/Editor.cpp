@@ -570,16 +570,17 @@ void Editor::ExecuteOperator(const EditorAction& action) {
     }
 
     buffer_.EraseRange(lo.row_, lo.column_, hi.row_, hi.column_);
-    
-    bool is_dollar = effective_action.motion_.has_value() &&
-                    *effective_action.motion_ == Motion::LineEnd;
-    if(is_dollar && lo.column_ > 0) {
-        window_.SetCursor(buffer_, {lo.row_, lo.column_ - 1}, false);
-    } else {
-        window_.SetCursor(buffer_, lo, false);
-    }
     if(effective_action.kind_ == ActionKind::Change) {
-        EnterInsert(window_.GetCursor());
+        window_.SetCursor(buffer_, lo, false);
+        EnterInsert(lo); 
+    } else {
+        bool is_dollar = effective_action.motion_.has_value() &&
+                        *effective_action.motion_ == Motion::LineEnd;
+        if(is_dollar && lo.column_ > 0) {
+            window_.SetCursor(buffer_, {lo.row_, lo.column_ - 1}, false);
+        } else {
+            window_.SetCursor(buffer_, lo, false);
+        }
     }
 }
 
