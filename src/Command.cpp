@@ -80,6 +80,7 @@ void NormalModeParser::ResetAll() { // 重置状态机
     pending_op_.reset();
     pending_reg_ = 0;
     prefix_ = Prefix::None;
+    pending_count_ = 1;
 }
 
 size_t NormalModeParser::TakeCount() {
@@ -208,7 +209,7 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
     // 数字积累，特判 0 
     if((ch >= '1' && ch <= '9') || ((ch == '0') && count_accum_ > 0)) {
         const size_t digit = static_cast<size_t>(ch - '0');
-        const size_t max = std::numeric_limits<size_t>::max();
+        const size_t max = 1000000;
         if(count_accum_ > (max - digit) / 10) {
             count_accum_ = max;
         } else {
@@ -242,19 +243,29 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
             ResetAll();
             return {};
         }
-        std::size_t count = TakeCount();
+
+        size_t motion_count = TakeCount();
         if(pending_op_.has_value()) {
+            const bool had_motion_count = (count_accum_ != 0);
+            size_t total;
+            if(*m == Motion::FileStart) {
+                if(had_motion_count) total = motion_count;
+                else if(pending_count_ > 1) total = pending_count_;
+                else total = 1;
+            } else {
+                total = pending_count_ * motion_count;
+            }
             EditorAction a;
             a.kind_ = *pending_op_;
             a.motion_ = *m;
             a.reg_ = pending_reg_;
-            a.count_ = count;
+            a.count_ = total;
             a.linewise_ = MotionIsLinewise(*m);
             a.has_count_ = has_explicit_count_;
             ResetAll();
             return a;
         }
-        EditorAction a = MakeMotion(*m, count);
+        EditorAction a = MakeMotion(*m, motion_count);
         a.has_count_ = has_explicit_count_;
         return a;
         
@@ -274,11 +285,12 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
             EditorAction a;
             a.kind_ = *pending_op_;
             a.reg_ = pending_reg_;
-            a.count_ = TakeCount();
+            a.count_ = pending_count_ * TakeCount();
             a.linewise_ = true;
             ResetAll();
             return a;
         }
+        pending_count_ = TakeCount();
         pending_op_ = op;
         return {};
     }
@@ -286,11 +298,22 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
     if(pending_op_.has_value()) {
         auto m = TranslateMotion(ch);
         if(m.has_value()) {
+            const bool had_motion_count = (count_accum_ != 0);
+            size_t motion_count = TakeCount();
+            size_t total;
+            if(*m == Motion::FileStart || *m == Motion::FileEnd) {
+                if(had_motion_count) total = motion_count;
+                else if(pending_count_ > 1) total = pending_count_;
+                else total = 1;
+            } else {
+                total = pending_count_ * motion_count;
+            }
+
             EditorAction a;
             a.kind_ = *pending_op_;
             a.motion_ = *m;
             a.reg_ = pending_reg_;
-            a.count_ = TakeCount();
+            a.count_ = total;
             a.linewise_ = MotionIsLinewise(*m);
             ResetAll();
             return a;
