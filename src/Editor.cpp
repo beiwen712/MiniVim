@@ -537,8 +537,15 @@ void Editor::ExecuteOperator(const EditorAction& action) {
     } else {
         const auto& line = buffer_.GetLineAt(hi.row_);
         const bool non_empty_range = !(lo.row_ == hi.row_ && lo.column_ == hi.column_);
-        if(non_empty_range && hi.row_ == buffer_.GetLineCount() - 1 && !line.empty() && hi.column_ == line.size() - 1) {
-            hi.column_ = line.size();
+        const bool is_forward_word = 
+            *effective_action.motion_ == Motion::WordForward ||
+            *effective_action.motion_ == Motion::BigWordForward;
+        if(hi.row_ == buffer_.GetLineCount() - 1 && !line.empty()) {
+            if(non_empty_range && hi.column_ == line.size() - 1) {
+                hi.column_ = line.size();
+            } else if(!non_empty_range && is_forward_word) {
+                hi.column_ = line.size();
+            }
         }
     }
     if(effective_action.kind_ == ActionKind::Delete && lo.row_ != hi.row_) {
