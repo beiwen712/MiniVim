@@ -248,14 +248,7 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         size_t motion_count = TakeCount();
         if(pending_op_.has_value()) {
             
-            size_t total;
-            if(*m == Motion::FileStart) {
-                if(had_motion_count) total = motion_count;
-                else if(has_pending_count_) total = pending_count_;
-                else total = 1;
-            } else {
-                total = pending_count_ * motion_count;
-            }
+            size_t total = pending_count_ * motion_count;
             EditorAction a;
             a.kind_ = *pending_op_;
             a.motion_ = *m;
@@ -305,14 +298,7 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         if(m.has_value()) {
             const bool had_motion_count = (count_accum_ != 0);
             size_t motion_count = TakeCount();
-            size_t total;
-            if(*m == Motion::FileStart || *m == Motion::FileEnd) {
-                if(had_motion_count) total = motion_count;
-                else if(pending_count_ > 1) total = pending_count_;
-                else total = 1;
-            } else {
-                total = pending_count_ * motion_count;
-            }
+            size_t total = pending_count_ * motion_count;
 
             EditorAction a;
             a.kind_ = *pending_op_;
