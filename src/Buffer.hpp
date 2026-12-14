@@ -21,7 +21,7 @@ public:
     std::size_t GetLineCount() const;
     const std::string& GetLineAt(std::size_t row) const;
     std::string GetDisplayName() const;
-    bool IsModified() const ;
+    bool IsModified() const;
 
     void InsertCharacter(std::size_t row, std::size_t column, char value);
     void EraseCharacter(std::size_t row, std::size_t column);

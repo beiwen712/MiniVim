@@ -48,6 +48,7 @@ private:
 
     void ResetDesiredColumn(const Buffer& buffer);
 
+    void MoveToLineKeepVisualColumn(const Buffer& buffer, std::size_t row);
     Position cursor_{}; //Buffer中的光标位置
     Viewport viewport_{}; //正文可见区域及其滚动偏移
     size_t desired_column_{0}; //上下移动时希望保持的显示列,经过短行时也保留这个目标

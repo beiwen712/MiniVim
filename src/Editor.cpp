@@ -452,10 +452,12 @@ void Editor::ExecuteOperator(const EditorAction& action) {
     if(action.linewise_) {
         size_t r1 = start.row_;
         size_t r2 = start.row_;
-        if(action.motion_.has_value()) {
-            Position end = ComputeMotionEnd(action);
-            r1 = std::min(start.row_, end.row_);
-            r2 = std::max(start.row_, end.row_);
+        Position motion_end = start;
+        bool has_motion = action.motion_.has_value();
+        if(has_motion) {
+            motion_end = ComputeMotionEnd(action);
+            r1 = std::min(start.row_, motion_end.row_);
+            r2 = std::max(start.row_, motion_end.row_);
         } else if(action.count_ > 1) {
             r2 = std::min(r1 + action.count_ - 1, buffer_.GetLineCount() - 1);
         }
@@ -464,7 +466,11 @@ void Editor::ExecuteOperator(const EditorAction& action) {
         WriteRegister(action.reg_, text, true);
 
         if(action.kind_ == ActionKind::Yank) {
-            window_.SetCursor(buffer_, start, false);
+            if(has_motion && motion_end.row_ < start.row_) {
+                window_.SetCursor(buffer_, motion_end, false);
+            } else {
+                window_.SetCursor(buffer_, start, false);
+            }
             return;
         }
 

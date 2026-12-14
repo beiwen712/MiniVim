@@ -220,8 +220,8 @@ void Window::EnsureCursorVisible(const Buffer& buffer) {
     }
 
     const std::string& line = buffer.GetLineAt(cursor_.row_);
-    size_t cursor_render_col = BufferColumnToRenderColumn(line, cursor_.column_);
-    size_t line_render_width = BufferColumnToRenderColumn(line, line.size());
+    size_t cursor_render_col = BufferColumnToCursorColumn(line, cursor_.column_);
+    size_t line_render_width = BufferColumnToCursorColumn(line, line.size());
 
 /*    if(cursor_render_col < viewport_.left_) { // 向左
         viewport_.left_ = cursor_render_col;
@@ -522,6 +522,15 @@ void Window::MovePercent(const Buffer& b, size_t count) {
     if(i >= line.size()) i = line.empty() ? 0 : line.size() - 1;
     cursor_.column_ = i;
     ResetDesiredColumn(b);
+    EnsureCursorVisible(b);
+}
+void Window::MoveToLineKeepVisualColumn(const Buffer& b, std::size_t row) {
+    cursor_.row_ = std::min(row, b.GetLineCount() - 1);
+    const auto& line = b.GetLineAt(cursor_.row_);
+
+    std::size_t col = RenderColumnToBufferColumn(line, desired_column_);
+    std::size_t max_col = line.empty() ? 0 : line.size() - 1;
+    cursor_.column_ = std::min(col, max_col);
     EnsureCursorVisible(b);
 }
 } // namespace sjtu

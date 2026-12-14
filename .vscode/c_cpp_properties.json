@@ -1,17 +1,14 @@
 {
     "configurations": [
         {
-            "name": "windows-gcc-x86",
+            "name": "Linux",
             "includePath": [
-                "${workspaceFolder}/**"
+                "${workspaceFolder}/src/**"
             ],
-            "compilerPath": "C:/MinGW/bin/g++.exe",
-            "cStandard": "${default}",
-            "cppStandard": "${default}",
-            "intelliSenseMode": "windows-gcc-x86",
-            "compilerArgs": [
-                ""
-            ]
+            "compilerPath": "/usr/bin/g++",
+            "cStandard": "c17",
+            "cppStandard": "c++17",
+            "intelliSenseMode": "linux-gcc-x64"
         }
     ],
     "version": 4

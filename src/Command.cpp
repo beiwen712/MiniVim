@@ -172,6 +172,12 @@ EditorAction NormalModeParser::TranslateCommand(char ch) {
             a.linewise_ = false;
             return a;
         }
+        case 'Y': {
+            EditorAction a = MakeCommand(ActionKind::Yank, count);
+            a.linewise_ = true;
+            a.has_count_ = has_explicit_count_;
+            return a;
+        }
         default:
             ResetAll();
             return {};
