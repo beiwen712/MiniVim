@@ -255,6 +255,8 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
             a.reg_ = pending_reg_;
             a.count_ = total;
             a.linewise_ = MotionIsLinewise(*m);
+            if(*m == Motion::MatchingBracket && (has_pending_count_ || had_motion_count))
+                a.linewise_ = true;
             a.has_count_ = has_pending_count_ || had_motion_count;
             ResetAll();
             return a;
@@ -307,6 +309,8 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
             a.count_ = total;
             a.has_count_ = has_pending_count_ || had_motion_count;
             a.linewise_ = MotionIsLinewise(*m);
+            if(*m == Motion::MatchingBracket &&(has_pending_count_ || had_motion_count))
+                a.linewise_ = true;
             ResetAll();
             return a;
         }
