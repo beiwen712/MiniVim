@@ -234,11 +234,30 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
 
     if(prefix_ == Prefix::G) {
         prefix_ = Prefix::None;
-        if(ch == 'g') return MakeMotion(Motion::FileStart, TakeCount());
-        if(ch == 'e') return MakeMotion(Motion::WordEndBackward, TakeCount());
-        if(ch == 'E') return MakeMotion(Motion::BigWordEndBackward, TakeCount());
-        ResetAll();
-        return {};
+        std::optional<Motion> m;
+        if(ch == 'g') m = Motion::FileStart;
+        else if(ch == 'e') m = Motion::WordEndBackward;
+        else if(ch == 'E') m = Motion::BigWordEndBackward;
+        if(!m.has_value()) {
+            ResetAll();
+            return {};
+        }
+        std::size_t count = TakeCount();
+        if(pending_op_.has_value()) {
+            EditorAction a;
+            a.kind_ = *pending_op_;
+            a.motion_ = *m;
+            a.reg_ = pending_reg_;
+            a.count_ = count;
+            a.linewise_ = MotionIsLinewise(*m);
+            a.has_count_ = has_explicit_count_;
+            ResetAll();
+            return a;
+        }
+        EditorAction a = MakeMotion(*m, count);
+        a.has_count_ = has_explicit_count_;
+        return a;
+        
     }
     // 5) 起始前缀
     if(ch == '"') { prefix_ = Prefix::Register; return {};}
