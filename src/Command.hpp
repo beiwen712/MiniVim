@@ -89,6 +89,9 @@ private:
     std::optional<ActionKind> pending_op_; // 挂起的 d/c/y
     char pending_reg_ = 0; // "a 里的 a 
     size_t pending_count_ = 1; // 处理 count 乘法
+    
+    bool has_motion_count_ = false;
+    bool has_pending_count_ = false;
     enum class Prefix {None, G, Register, Replace } prefix_ = Prefix::None;
 
     void ResetAll();
