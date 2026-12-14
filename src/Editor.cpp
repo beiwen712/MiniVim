@@ -471,7 +471,9 @@ void Editor::ExecuteOperator(const EditorAction& action) {
         bool has_motion = effective_action.motion_.has_value();
         if(has_motion) {
             motion_end = ComputeMotionEnd(effective_action);
-            if(motion_end.row_ == start.row_) return;
+            bool is_vertical = (*effective_action.motion_ == Motion::Up ||
+                                *effective_action.motion_ == Motion::Down);
+            if(is_vertical && motion_end.row_ == start.row_) return;
             r1 = std::min(start.row_, motion_end.row_);
             r2 = std::max(start.row_, motion_end.row_);
         } else if(effective_action.count_ > 1) {
@@ -524,7 +526,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
         const auto& line = buffer_.GetLineAt(hi.row_);
         if(hi.column_ < line.size()) 
             ++hi.column_;
-        else if(hi.row_ + 1 < buffer_.GetLineCount()) {
+        else if(!line.empty() && hi.row_ + 1 < buffer_.GetLineCount()) {
             ++hi.row_; hi.column_ = 0;
         }
     } else {
@@ -576,7 +578,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
     } else {
         window_.SetCursor(buffer_, lo, false);
     }
-    if(action.kind_ == ActionKind::Change) {
+    if(effective_action.kind_ == ActionKind::Change) {
         EnterInsert(window_.GetCursor());
     }
 }
