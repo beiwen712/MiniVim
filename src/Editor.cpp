@@ -449,23 +449,38 @@ bool Editor::SaveBuffer(const std::filesystem::path& path) {
 void Editor::ExecuteOperator(const EditorAction& action) {
     const Position start = window_.GetCursor();
 
-    if(action.linewise_) {
+    EditorAction effective_action = action; // cw -> ce
+
+    if(!effective_action.linewise_ &&
+        effective_action.kind_ == ActionKind::Change &&
+        effective_action.motion_.has_value()) {
+        const auto& line = buffer_.GetLineAt(start.row_);
+        const bool on_blank = start.column_ >= line.size() || line[start.column_] == ' ' || line[start.column_] == '\t';
+        if(!on_blank) {
+            if(*effective_action.motion_ == Motion::WordForward) {
+                effective_action.motion_ = Motion::WordEnd;
+            } else if(*effective_action.motion_ == Motion::BigWordForward) {
+                effective_action.motion_ = Motion::BigWordEnd;
+            }
+        }
+    }
+    if(effective_action.linewise_) {
         size_t r1 = start.row_;
         size_t r2 = start.row_;
         Position motion_end = start;
-        bool has_motion = action.motion_.has_value();
+        bool has_motion = effective_action.motion_.has_value();
         if(has_motion) {
-            motion_end = ComputeMotionEnd(action);
+            motion_end = ComputeMotionEnd(effective_action);
             r1 = std::min(start.row_, motion_end.row_);
             r2 = std::max(start.row_, motion_end.row_);
-        } else if(action.count_ > 1) {
-            r2 = std::min(r1 + action.count_ - 1, buffer_.GetLineCount() - 1);
+        } else if(effective_action.count_ > 1) {
+            r2 = std::min(r1 + effective_action.count_ - 1, buffer_.GetLineCount() - 1);
         }
 
         std::string text = buffer_.GetLines(r1, r2);
-        WriteRegister(action.reg_, text, true);
+        WriteRegister(effective_action.reg_, text, true);
 
-        if(action.kind_ == ActionKind::Yank) {
+        if(effective_action.kind_ == ActionKind::Yank) {
             if(has_motion && motion_end.row_ < start.row_) {
                 window_.SetCursor(buffer_, motion_end, false);
             } else {
@@ -474,7 +489,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
             return;
         }
 
-        if(action.kind_ == ActionKind::Change) {
+        if(effective_action.kind_ == ActionKind::Change) {
             for(size_t r = r2; r > r1; --r) 
                 buffer_.EraseLine(r);
             buffer_.SetLine(r1, "");
@@ -483,7 +498,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
             return;
         }
 
-        if(action.kind_ == ActionKind::Delete) {
+        if(effective_action.kind_ == ActionKind::Delete) {
             for(size_t r = r2 + 1; r-- > r1; ) 
                 buffer_.EraseLine(r);
             size_t now_row = std::min(r1, buffer_.GetLineCount() - 1);
@@ -494,25 +509,31 @@ void Editor::ExecuteOperator(const EditorAction& action) {
         return;
     }
     // ----- 2) charwise: dw / de / d$ / cw / yw ... -----
-    Position end = ComputeMotionEnd(action);
+    Position end = ComputeMotionEnd(effective_action);
 
     bool reserved = (end.row_ < start.row_) || (end.row_ == start.row_ && end.column_ < start.column_);
     Position lo = start, hi = end;
     if(reserved) std::swap(lo, hi);
 
-    if(MotionIsInclusive(*action.motion_)) {
+    if(MotionIsInclusive(*effective_action.motion_)) {
         const auto& line = buffer_.GetLineAt(hi.row_);
         if(hi.column_ < line.size()) 
             ++hi.column_;
         else if(hi.row_ + 1 < buffer_.GetLineCount()) {
             ++hi.row_; hi.column_ = 0;
         }
+    } else {
+        const auto& line = buffer_.GetLineAt(hi.row_);
+        const bool non_empty_range = !(lo.row_ == hi.row_ && lo.column_ == hi.column_);
+        if(non_empty_range && hi.row_ == buffer_.GetLineCount() - 1 && !line.empty() && hi.column_ == line.size() - 1) {
+            hi.column_ = line.size();
+        }
     }
 
     std::string text = buffer_.GetRange(lo.row_, lo.column_, hi.row_, hi.column_);
-    WriteRegister(action.reg_, text, false);
+    WriteRegister(effective_action.reg_, text, false);
 
-    if(action.kind_ == ActionKind::Yank) {
+    if(effective_action.kind_ == ActionKind::Yank) {
         if(reserved) window_.SetCursor(buffer_, lo, false);
         return;
     }
