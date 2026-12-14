@@ -160,6 +160,18 @@ EditorAction NormalModeParser::TranslateCommand(char ch) {
         case '?': return MakeCommand(ActionKind::SearchBackward, count);
         case 'n': return MakeCommand(ActionKind::SearchNext, count);
         case 'N': return MakeCommand(ActionKind::SearchPrev, count);
+        case 'D': {
+            auto a = MakeCommand(ActionKind::Delete, count);
+            a.motion_ = Motion::LineEnd;
+            a.linewise_ = false;
+            return a;
+        }
+        case 'C': {
+            auto a = MakeCommand(ActionKind::Change, count);
+            a.motion_ = Motion::LineEnd;
+            a.linewise_ = false;
+            return a;
+        }
         default:
             ResetAll();
             return {};

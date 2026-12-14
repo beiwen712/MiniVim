@@ -464,7 +464,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
         WriteRegister(action.reg_, text, true);
 
         if(action.kind_ == ActionKind::Yank) {
-            window_.SetCursor(buffer_, {r1, 0}, false);
+            window_.SetCursor(buffer_, start, false);
             return;
         }
 
