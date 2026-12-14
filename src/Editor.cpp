@@ -503,7 +503,11 @@ void Editor::ExecuteOperator(const EditorAction& action) {
             for(size_t r = r2 + 1; r-- > r1; ) 
                 buffer_.EraseLine(r);
             size_t now_row = std::min(r1, buffer_.GetLineCount() - 1);
-            window_.SetCursor(buffer_, {now_row, start.column_}, false);
+            const auto& nl = buffer_.GetLineAt(now_row);
+            std::size_t col = 0;
+            while(col < nl.size() && (nl[col] == ' ' || nl[col] == '\t')) ++col;
+            if(col >= nl.size()) col = 0;
+            window_.SetCursor(buffer_, {now_row, col}, false);
             return;
         }
 
@@ -530,6 +534,30 @@ void Editor::ExecuteOperator(const EditorAction& action) {
             hi.column_ = line.size();
         }
     }
+    if(effective_action.kind_ == ActionKind::Delete && lo.row_ != hi.row_) {
+        const auto& sl = buffer_.GetLineAt(lo.row_);
+        const auto& el = buffer_.GetLineAt(hi.row_);
+        bool only_blank_before = true;
+        for(std::size_t c = 0; c < lo.column_; ++c) {
+            if(sl[c] != ' ' && sl[c] != '\t') {only_blank_before = false; break;}
+        }
+        bool only_blank_after = true;
+        for(std::size_t c = hi.column_; c < el.size(); ++c) {
+            if(el[c] != ' ' && el[c] != '\t') {only_blank_after = false; break;}
+        }
+        if(only_blank_before && only_blank_after) {
+            std::string text = buffer_.GetLines(lo.row_, hi.row_);
+            if(!text.empty()) WriteRegister(effective_action.reg_, text, true);
+            for(std::size_t r = hi.row_ + 1; r-- > lo.row_; ) buffer_.EraseLine(r);
+            std::size_t nr = std::min(lo.row_, buffer_.GetLineCount() - 1);
+            const auto& nl = buffer_.GetLineAt(nr);
+            std::size_t col = 0;
+            while(col < nl.size() && (nl[col] == ' ' || nl[col] == '\t')) ++col;
+            if(col >= nl.size()) col = 0;
+            window_.SetCursor(buffer_, {nr, col}, false);
+            return; 
+        }
+    }
 
     std::string text = buffer_.GetRange(lo.row_, lo.column_, hi.row_, hi.column_);
     if(!text.empty()) WriteRegister(effective_action.reg_, text, false);
@@ -540,8 +568,14 @@ void Editor::ExecuteOperator(const EditorAction& action) {
     }
 
     buffer_.EraseRange(lo.row_, lo.column_, hi.row_, hi.column_);
-    window_.SetCursor(buffer_, lo, false);
     
+    bool is_dollar = effective_action.motion_.has_value() &&
+                    *effective_action.motion_ == Motion::LineEnd;
+    if(is_dollar && lo.column_ > 0) {
+        window_.SetCursor(buffer_, {lo.row_, lo.column_ - 1}, false);
+    } else {
+        window_.SetCursor(buffer_, lo, false);
+    }
     if(action.kind_ == ActionKind::Change) {
         EnterInsert(window_.GetCursor());
     }
