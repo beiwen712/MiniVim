@@ -259,7 +259,10 @@ void Editor::HandleInsert(KeyEvent key) {
             window_.SetCursor(buffer_, Position{p.row_, p.column_ - 1}, true);
         } else if(p.row_ > 0) {
             std::size_t prev_len = buffer_.GetLineAt(p.row_ - 1).size();
+            const std::size_t row_len = buffer_.GetLineAt(p.row_ - 1).size();
+            const bool next_empty = buffer_.GetLineAt(p.row_).empty();
             buffer_.JoinLine(p.row_ - 1); // p.row_  ->  p.row_ -1;
+            window_.NotifyLineJoined(p.row_ - 1, row_len, false, next_empty);
             window_.SetCursor(buffer_, Position{p.row_ - 1, prev_len}, true);
         }
     }
@@ -740,15 +743,21 @@ void Editor::ExecuteJoinLines(const EditorAction& action) {
 
         const std::string& a = buffer_.GetLineAt(row);
         const std::string& b = buffer_.GetLineAt(row + 1);
+        const std::size_t row_len = a.size();
+        const bool next_empty = b.empty();
         std::string merged = a;
+        bool added_space = false;
         if(!a.empty() && !b.empty()
             && a.back() != ' ' && a.back() != '\t'
-            && b.front() != ' ' && b.front() != '\t')
+            && b.front() != ' ' && b.front() != '\t') {
             merged += ' ';
+            added_space = true;
+        }
         merged += b;
 
         buffer_.SetLine(row, merged);  
-        EraseLineAt(row + 1);
+        window_.NotifyLineJoined(row, row_len, added_space, next_empty);
+        buffer_.EraseLine(row + 1);
     }
 
     size_t row = window_.GetCursor().row_;

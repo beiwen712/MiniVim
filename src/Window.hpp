@@ -33,6 +33,7 @@ public:
     void NotifyLinesInserted(std::size_t row, std::size_t count);
     void NotifyLinesDeleted(std::size_t row, std::size_t count);
     void NotifyLineSplit(std::size_t row, std::size_t column);
+    void NotifyLineJoined(std::size_t row, std::size_t row_len, bool added_space, bool next_empty);
 
 private:
     void MoveLeft(const Buffer& buffer, size_t count);
