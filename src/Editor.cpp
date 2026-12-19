@@ -265,7 +265,7 @@ void Editor::Execute(const EditorAction& action) {
         message_.clear();
         search_mode_ = true;
         search_input_.clear();
-        pending_forward_ = (action.kind_ == ActionKind::SearchForward);
+        search_.forward_ = (action.kind_ == ActionKind::SearchForward);
         // search_.forward_ = (action.kind_ == ActionKind::SearchForward);
         search_count_ = action.count_;
         search_has_count = action.has_count_;
@@ -879,7 +879,7 @@ void Editor::ExecuteSearch() {
         search_.valid_ = true;
     }
     size_t count = search_has_count ? search_count_ : 1;
-    search_.forward_ = pending_forward_;
+    // search_.forward_ = pending_forward_;
     SearchJump(count, search_.forward_);
     search_has_count = false;
     search_count_ = 1;
