@@ -210,7 +210,9 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
     // 数字积累，特判 0 
     if((ch >= '1' && ch <= '9') || ((ch == '0') && count_accum_ > 0)) {
         const size_t digit = static_cast<size_t>(ch - '0');
-        const size_t max = 1000000;
+        // const size_t max = 1000000;
+        
+        const size_t max = std::numeric_limits<size_t>::max();
         if(count_accum_ > (max - digit) / 10) {
             count_accum_ = max;
         } else {
