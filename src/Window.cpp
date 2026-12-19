@@ -564,10 +564,7 @@ void Window::NotifyLineSplit(std::size_t row, std::size_t column) {
     for(auto& [name, pos] : marks_) {
         if(pos.row_ > row) {
             pos.row_ += 1;
-        } else if(pos.row_ == row && pos.column_ >= column) {
-            pos.row_ += 1;
-            pos.column_ -= column;
-        }
+        } 
     }
 }
 void Window::NotifyLineJoined(std::size_t row, std::size_t row_len, bool added_space, bool next_empty) {
