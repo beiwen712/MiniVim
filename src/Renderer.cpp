@@ -46,25 +46,8 @@ std::string Renderer::Render(const Buffer& buffer, const Window& window, const R
         //这里是提示2中的部分
         std::size_t buffer_now = viewport.top_ + screen_row;
         std::string content;
-        content.reserve(width);
         if(buffer_now < buffer.GetLineCount()) {
-            
-            const std::string& line = buffer.GetLineAt(buffer_now);
-            std::size_t cur_column = 0;
-            for(char ch : line) {
-                std::size_t next_column = NextScreenColumn(cur_column, ch);
-                std::size_t lo = std::max(cur_column, viewport.left_);
-                std::size_t hi = std::min(next_column, viewport.left_ + width);
-                if(lo < hi) {
-                    if(ch == '\t') {
-                        content.append(hi - lo, ' ');
-                    } else {
-                        content.push_back(ch);
-                    }
-                }
-                cur_column = next_column;
-                if(cur_column >= viewport.left_ + width) break;
-            }
+            content = ExpandForDisplay(buffer.GetLineAt(buffer_now), viewport.left_, width);
         } else {
             content = "~";
         }
@@ -80,6 +63,7 @@ std::string Renderer::Render(const Buffer& buffer, const Window& window, const R
     } else if (state.mode_ == Mode::Insert) {
         bottom = "-- INSERT --";
     }
+    bottom = ExpandForDisplay(bottom, 0, width);
     AppendClearedLine(frame, bottom, width, false);
     //这里是提示3中的部分
     //我们只会在CommandMode的时候检查一下底部的命令内容,在NormalMode不会看底部,所以message你可以随意写
@@ -106,9 +90,26 @@ std::string Renderer::Render(const Buffer& buffer, const Window& window, const R
     return frame;
 }
 
-std::string Renderer::ExpandForDisplay(std::string_view line) {
+std::string Renderer::ExpandForDisplay(std::string_view line, std::size_t left, std::size_t width) {
     //从左到右扫描buffer中一整行的实际内容,并扩展到render应该输出的视图
     //你应该在Render中调用这个函数,并把函数返回的结果按照视口剪切用于Render的某些行
-    return {};
+    std::string content;
+    content.reserve(width);
+    std::size_t cur_column = 0;
+    for(char ch : line) {
+        std::size_t next_column = NextScreenColumn(cur_column, ch);
+        std::size_t lo = std::max(cur_column, left);
+        std::size_t hi = std::min(next_column, left + width);
+        if(lo < hi) {
+            if(ch == '\t') {
+                content.append(hi - lo, ' ');
+            } else {
+                content.push_back(ch);
+            }
+        }
+        cur_column = next_column;
+        if(cur_column >= left + width) break;
+    }
+    return content;
 }
 } // namespace sjtu

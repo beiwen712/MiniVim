@@ -30,7 +30,7 @@ public:
 
 private:
     //将一行内容展开为可显示的字符,主要处理Tab的宽度
-    static std::string ExpandForDisplay(std::string_view line); 
+    static std::string ExpandForDisplay(std::string_view line, std::size_t left, std::size_t width); 
 };
 
 } // namespace sjtu
