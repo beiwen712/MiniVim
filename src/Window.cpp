@@ -220,14 +220,15 @@ void Window::EnsureCursorVisible(const Buffer& buffer) {
     }
 
     const std::string& line = buffer.GetLineAt(cursor_.row_);
-    size_t cursor_render_col = BufferColumnToCursorColumn(line, cursor_.column_);
+    size_t cursor_render_col = CursorRenderColumn(buffer);
     size_t line_render_width = BufferColumnToRenderColumn(line, line.size());
+    const size_t extent = line_render_width + (caret_after_text ? 1 : 0);   
 /*    if(cursor_render_col < viewport_.left_) { // 向左
         viewport_.left_ = cursor_render_col;
     } else if(cursor_render_col + 1>= viewport_.left_ + viewport_.columns_) { //向右
         viewport_.left_ = cursor_render_col + 1 - viewport_.columns_ + 1;
     }*/
-    if(line_render_width <= viewport_.columns_) {
+    if(extent <= viewport_.columns_) {
         viewport_.left_ = 0;
     } else {   
         if(cursor_render_col < viewport_.left_) {
@@ -235,7 +236,7 @@ void Window::EnsureCursorVisible(const Buffer& buffer) {
         } else if(cursor_render_col >= viewport_.left_ + viewport_.columns_) {
             viewport_.left_ = cursor_render_col - viewport_.columns_ + 1;
         }
-        size_t max_left = line_render_width - viewport_.columns_;
+        size_t max_left = extent - viewport_.columns_;
         if(viewport_.left_ > max_left) {
             viewport_.left_ = max_left;
         }
@@ -262,6 +263,7 @@ void Window::SetCursor(const Buffer& buffer, Position position, bool allow_line_
     size_t line_len = buffer.GetLineAt(cursor_.row_).size();
     size_t max_col = allow_line_end ? line_len : (line_len == 0 ? 0:line_len - 1);
     cursor_.column_ = std::min(position.column_, max_col);
+    caret_after_text = allow_line_end && cursor_.column_ >= line_len;
     //2. 用新位置更新上下移动时的目标显示列
     ResetDesiredColumn(buffer);
     // desired_column_ = BufferColumnToRenderColumn(buffer.GetLineAt(cursor_.row_), cursor_.column_);
@@ -323,7 +325,7 @@ void Window::MoveDown(const Buffer& buffer, std::size_t count) {
 
 // o / ^ / $
 void Window::ResetDesiredColumn(const Buffer& b) {
-    desired_column_ = BufferColumnToCursorColumn(b.GetLineAt(cursor_.row_), cursor_.column_);
+    desired_column_ = CursorRenderColumn(b);
 }
 
 void Window::MoveLineStart(const Buffer& b) {
@@ -578,5 +580,11 @@ void Window::NotifyLineJoined(std::size_t row, std::size_t row_len, bool added_s
             ++it;
         }
     }
+}
+size_t Window::CursorRenderColumn(const Buffer& b) const{
+    const auto& line = b.GetLineAt(cursor_.row_);
+    if(cursor_.column_ >= line.size()) 
+        return BufferColumnToRenderColumn(line, line.size());
+    return BufferColumnToCursorColumn(line, cursor_.column_);
 }
 } // namespace sjtu
