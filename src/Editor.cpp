@@ -274,7 +274,10 @@ void Editor::HandleInsert(KeyEvent key) {
             buffer_.EraseCharacter(p.row_, p.column_);
             window_.SetCursor(buffer_, p, true);
         } else if(p.row_ + 1 < buffer_.GetLineCount()) {
+            const std::size_t row_len = line.size();
+            const bool next_empty = buffer_.GetLineAt(p.row_ + 1).empty();
             buffer_.JoinLine(p.row_);
+            window_.NotifyLineJoined(p.row_, row_len, false, next_empty);
             window_.SetCursor(buffer_, p, true);
         }
         return;
@@ -339,7 +342,7 @@ void Editor::ReplayInsert() {
         size_t start_row = insert_state_.start_.row_;
         const std::string content = buffer_.GetLineAt(start_row);
         for(size_t i = 1; i < insert_state_.count_; ++i) {
-            buffer_.InsertLine(start_row, content);
+            InsertLineAt(start_row, content);
         }
         window_.SetCursor(buffer_,
             {start_row + insert_state_.count_ - 1, 
