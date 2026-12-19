@@ -583,7 +583,7 @@ void Window::NotifyLineJoined(std::size_t row, std::size_t row_len, bool added_s
 }
 size_t Window::CursorRenderColumn(const Buffer& b) const{
     const auto& line = b.GetLineAt(cursor_.row_);
-    if(cursor_.column_ >= line.size()) 
+    if(caret_after_text && cursor_.column_ >= line.size()) 
         return BufferColumnToRenderColumn(line, line.size());
     return BufferColumnToCursorColumn(line, cursor_.column_);
 }

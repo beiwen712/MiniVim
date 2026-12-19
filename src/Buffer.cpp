@@ -33,9 +33,10 @@ Buffer::Buffer(const std::filesystem::path& path){
 }
 
 Buffer::Buffer(std::vector<std::string> lines, std::filesystem::path path) {
+    
+    lines_ = std::move(lines);
     if(lines_.empty()) 
         lines_.push_back("");
-    lines_ = lines;
     modified = false;
     // throw std::runtime_error("Not implemented.");
 }
