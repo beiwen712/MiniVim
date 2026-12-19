@@ -83,7 +83,7 @@ private:
         bool forward_{true}; // '/' = true, '?' = false
         bool valid_{false};
     };
-    // bool pending_forward_{true};
+    bool pending_forward_{true};
     bool search_mode_{false};
     SearchState search_;
     std::string search_input_;

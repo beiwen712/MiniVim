@@ -161,7 +161,7 @@ void Editor::RefreshScreen() {
     state.mode_ = mode_;
     state.command_ = command_;
     state.message_ = message_;
-    state.search_prompt_ = search_mode_ ? (search_.forward_ ? '/' : '?') : ':';
+    state.search_prompt_ = search_mode_ ? (pending_forward_ ? '/' : '?') : ':';
     //3. 让Renderer生成一帧字符串,再交给Terminal输出
     terminal_.WriteOutput(renderer_.Render(buffer_, window_, state));
     //这里是你唯一需要调用Terminal中的接口的地方,请调用WriteOutput
@@ -265,7 +265,7 @@ void Editor::Execute(const EditorAction& action) {
         message_.clear();
         search_mode_ = true;
         search_input_.clear();
-        search_.forward_ = (action.kind_ == ActionKind::SearchForward);
+        pending_forward_ = (action.kind_ == ActionKind::SearchForward);
         // search_.forward_ = (action.kind_ == ActionKind::SearchForward);
         search_count_ = action.count_;
         search_has_count = action.has_count_;
@@ -879,7 +879,7 @@ void Editor::ExecuteSearch() {
         search_.valid_ = true;
     }
     size_t count = search_has_count ? search_count_ : 1;
-    // search_.forward_ = pending_forward_;
+    search_.forward_ = pending_forward_;
     SearchJump(count, search_.forward_);
     search_has_count = false;
     search_count_ = 1;
