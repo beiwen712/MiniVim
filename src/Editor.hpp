@@ -89,7 +89,7 @@ private:
     size_t search_count_{1};
     bool search_has_count{false};
     void ExecuteSearch();
-    void SearchJump(size_t count, bool forward, bool include_current);
+    void SearchJump(size_t count, bool forward);
 
     void ExecuteOperator(const EditorAction& action);
     Position ComputeMotionEnd(const EditorAction& action) const;

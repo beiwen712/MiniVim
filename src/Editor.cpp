@@ -85,6 +85,51 @@ Position FindNext(const Buffer& b, Position start, const std::string& pattern, b
     }
     return start;
 }
+std::vector<Position> FindAllMatches(const Buffer& b, const std::string& pattern) {
+    std::vector<Position> matches;
+    if(pattern.empty()) return matches;
+    const std::size_t plen = pattern.size();
+    for(std::size_t row = 0; row < b.GetLineCount(); ++row) {
+        const auto& line = b.GetLineAt(row);
+        if(line.size() < plen) continue;
+        std::size_t col = 0;
+        while(col + plen <= line.size()) {
+            std::size_t pos = line.find(pattern, col);
+            if(pos == std::string::npos) break;
+            matches.push_back({row, pos});
+            col = pos + 1;
+        }
+    }
+    return matches;
+}
+std::optional<Position> FindNthMatch(const std::vector<Position>& matches, Position start, bool forward, std::size_t count) {
+    if(matches.empty()) return std::nullopt;
+    const std::size_t n = matches.size();
+    if(count == 0) count = 1;
+    if(forward) {
+        std::size_t start_idx = n;
+        for(std::size_t i = 0; i < n; ++i) {
+            if(matches[i].row_ > start.row_ || (matches[i].row_ == start.row_ && matches[i].column_ > start.column_)) {
+                start_idx = i;
+                break;
+            }
+        }
+        if(start_idx == n) start_idx = 0;
+        return matches[(start_idx + count - 1) % n];
+    } else {
+        std::size_t start_idx = n;
+        for(std::size_t i = n; i > 0; --i) {
+            std::size_t idx = i - 1;
+            if(matches[idx].row_ < start.row_ || (matches[idx].row_ == start.row_ &&matches[idx].column_ < start.column_)) {
+                start_idx = idx;
+                break;
+            }
+        }
+        std::size_t base = (start_idx == n) ? (n - 1) : start_idx;
+        std::size_t offset = (count - 1) % n;
+        return matches[(base + n - offset) % n];
+    }
+}
 
 } // namespace
 
@@ -226,11 +271,11 @@ void Editor::Execute(const EditorAction& action) {
         break;
     case ActionKind::SearchNext:
         if(search_.valid_ && !search_.pattern_.empty())
-            SearchJump(action.count_, search_.forward_, false);
+            SearchJump(action.count_, search_.forward_);
         break;
     case ActionKind::SearchPrev:
         if(search_.valid_ && !search_.pattern_.empty())
-            SearchJump(action.count_, !search_.forward_, false);
+            SearchJump(action.count_, !search_.forward_);
         break;
     case ActionKind::SetMark:
         window_.SetMark(action.ch_);
@@ -380,6 +425,8 @@ void Editor::HandleCommandLine(KeyEvent key) {
     if(key.code_ == KeyCode::Escape) {
         LeaveCommandLine();
         search_mode_ = false;
+        search_has_count = false;
+        search_count_ = 1;
         return ;
     }
     //Escape取消命令,Enter执行命令,Backspace/Delete删除末尾字符,可打印字符追加到末尾
@@ -442,6 +489,7 @@ void Editor::LeaveCommandLine() {
     //恢复Normal模式并清空正在输入的命令
     mode_ = Mode::Normal;
     command_.clear();
+    search_mode_ = false;
     // throw std::runtime_error("Not implemented.");
 }
 
@@ -830,40 +878,19 @@ void Editor::ExecuteSearch() {
         search_.valid_ = true;
     }
     size_t count = search_has_count ? search_count_ : 1;
-    SearchJump(count, search_.forward_, true);
+    SearchJump(count, search_.forward_);
     search_has_count = false;
     search_count_ = 1;
 }
 
-void Editor::SearchJump(size_t count, bool forward, bool include_current) {
+void Editor::SearchJump(size_t count, bool forward) {
     if(!search_.valid_ || search_.pattern_.empty()) return;
     if(count == 0) count = 1;
-    Position pos = window_.GetCursor();
-    Position anchor = pos;
-    bool has_anchor = false;
-    for(size_t i = 0; i < count; ++i) {
-        bool first = (i == 0);
-        bool inc = first && include_current;
-        Position found = FindNext(buffer_, pos, search_.pattern_, forward, first && include_current);
-        if(found.row_ == pos.row_ && found.column_ == pos.column_) {
-            if(!inc) break;
-        }
-        pos = found;
-        if(first) {
-            anchor = pos;
-            has_anchor = true;
-        } else if(has_anchor && pos.row_ == anchor.row_ && pos.column_ == anchor.column_) {
-            size_t cycle = i;
-            size_t remaining = (count - i - 1) % cycle;
-            for(size_t j = 0; j < remaining; ++j) {
-                Position f = FindNext(buffer_, pos, search_.pattern_, forward, false);
-                if(f.row_ == pos.row_ && f.column_ == pos.column_) break;
-                pos = f;
-            }
-            break;
-        }
+    auto matches = FindAllMatches(buffer_, search_.pattern_);
+    auto pos = FindNthMatch(matches, window_.GetCursor(), forward, count);
+    if(pos.has_value()) {
+        window_.SetCursor(buffer_, *pos, false);
     }
-    window_.SetCursor(buffer_, pos, false);
 }
 
 void Editor::InsertLineAt(std::size_t row, const std::string& content) {
