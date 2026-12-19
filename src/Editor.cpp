@@ -154,10 +154,17 @@ void Editor::Execute(const EditorAction& action) {
     case ActionKind::None:
         return;
     case ActionKind::Move:
-        if(action.motion_.has_value())
+        if(action.motion_.has_value()) {
+            if(*action.motion_ == Motion::Mark) {
+                auto pos = window_.GetMark(action.ch_);
+                if(pos.has_value() && pos->row_ < buffer_.GetLineCount()) {
+                    window_.SetCursor(buffer_, *pos, false);
+                }
+                return;
+            }
             window_.ApplyMotion(buffer_, *action.motion_, action.count_, action.has_count_);
-        //交给Window吧
-        return;
+        }
+        return;//交给Window吧
     case ActionKind::InsertBefore:
         // throw std::runtime_error("???");
         EnterInsert(window_.GetCursor(), action.count_);
@@ -222,6 +229,9 @@ void Editor::Execute(const EditorAction& action) {
         if(search_.valid_ && !search_.pattern_.empty())
             SearchJump(action.count_, !search_.forward_, false);
         break;
+    case ActionKind::SetMark:
+        window_.SetMark(action.ch_);
+        return;
     default:
         break;
     }
@@ -238,7 +248,7 @@ void Editor::HandleInsert(KeyEvent key) {
     //2. Enter在光标处分行,光标移动到新行开头
     Position p = window_.GetCursor();
     if(key.code_ == KeyCode::Enter) {
-        buffer_.SplitLine(p.row_, p.column_);
+        SplitLineAt(p.row_, p.column_);
         window_.SetCursor(buffer_, Position{p.row_ + 1, 0}, true);
         return ;
     }
@@ -317,7 +327,7 @@ void Editor::ReplayInsert() {
         size_t start_row = insert_state_.start_.row_;
         const std::string content = buffer_.GetLineAt(start_row);
         for(size_t i = 1; i < insert_state_.count_; ++i) {
-            buffer_.InsertLine(start_row + i, content);
+            InsertLineAt(start_row + i, content);
         }
         window_.SetCursor(buffer_,
             {start_row + insert_state_.count_ - 1, 
@@ -342,7 +352,7 @@ void Editor::ReplayInsert() {
             size_t col = cur.column_;
             for(char c : text) {
                 if(c == '\n') {
-                    buffer_.SplitLine(row, col);
+                    SplitLineAt(row, col);
                     ++row; col = 0;
                 } else {
                     buffer_.InsertCharacter(row, col, c);
@@ -499,7 +509,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
 
         if(effective_action.kind_ == ActionKind::Change) {
             for(size_t r = r2; r > r1; --r) 
-                buffer_.EraseLine(r);
+                EraseLineAt(r);
             buffer_.SetLine(r1, "");
             window_.SetCursor(buffer_, {r1, 0}, true);
             EnterInsert({r1, 0});
@@ -508,7 +518,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
 
         if(effective_action.kind_ == ActionKind::Delete) {
             for(size_t r = r2 + 1; r-- > r1; ) 
-                buffer_.EraseLine(r);
+                EraseLineAt(r);
             size_t now_row = std::min(r1, buffer_.GetLineCount() - 1);
             const auto& nl = buffer_.GetLineAt(now_row);
             std::size_t col = 0;
@@ -562,7 +572,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
         if(only_blank_before && only_blank_after) {
             std::string text = buffer_.GetLines(lo.row_, hi.row_);
             if(!text.empty()) WriteRegister(effective_action.reg_, text, true);
-            for(std::size_t r = hi.row_ + 1; r-- > lo.row_; ) buffer_.EraseLine(r);
+            for(std::size_t r = hi.row_ + 1; r-- > lo.row_; ) EraseLineAt(r);
             std::size_t nr = std::min(lo.row_, buffer_.GetLineCount() - 1);
             const auto& nl = buffer_.GetLineAt(nr);
             std::size_t col = 0;
@@ -581,6 +591,10 @@ void Editor::ExecuteOperator(const EditorAction& action) {
         return;
     }
 
+    if(lo.row_ != hi.row_) {
+        window_.NotifyLinesDeleted(lo.row_ + 1, hi.row_ - lo.row_);
+    }
+
     buffer_.EraseRange(lo.row_, lo.column_, hi.row_, hi.column_);
     if(effective_action.kind_ == ActionKind::Change) {
         window_.SetCursor(buffer_, lo, false);
@@ -597,6 +611,13 @@ void Editor::ExecuteOperator(const EditorAction& action) {
 }
 
 Position Editor::ComputeMotionEnd(const EditorAction& action) const {
+    if(*action.motion_ == Motion::Mark) {
+        auto pos = window_.GetMark(action.ch_);
+        if(pos.has_value() && pos->row_ < buffer_.GetLineCount()) {
+            return *pos;
+        }
+        return window_.GetCursor();
+    }
     Window probe = window_;
     probe.ApplyMotion(buffer_, *action.motion_, action.count_, action.has_count_);
     return probe.GetCursor();
@@ -639,7 +660,7 @@ void Editor::ExecutePut(const EditorAction& action) {
         lines.push_back(cur);
         size_t insert_row = (action.ch_ == 'p') ? p.row_ + 1 : p.row_;
         for(size_t i = 0; i < lines.size(); ++i) {
-            buffer_.InsertLine(insert_row + i, lines[i]);
+            InsertLineAt(insert_row + i, lines[i]);
         }
 
         const auto& first = lines.front();
@@ -656,7 +677,7 @@ void Editor::ExecutePut(const EditorAction& action) {
     if(action.ch_ == 'p' && !buffer_.GetLineAt(row).empty()) ++col;
     for(char c : r.content_) {
         if(c == '\n') {
-            buffer_.SplitLine(row, col);
+            SplitLineAt(row, col);
             ++row;
             col = 0;
         } else {
@@ -726,8 +747,8 @@ void Editor::ExecuteJoinLines(const EditorAction& action) {
             merged += ' ';
         merged += b;
 
-        buffer_.SetLine(row, merged);
-        buffer_.EraseLine(row + 1);
+        buffer_.SetLine(row, merged);  
+        EraseLineAt(row + 1);
     }
 
     size_t row = window_.GetCursor().row_;
@@ -766,7 +787,7 @@ void Editor::ExecuteInsertLine(const EditorAction& action, bool above) {
 /*    for(size_t i = 0; i < count; ++i) {
         buffer_.InsertLine(insert_row + i, "");
     }*/
-    buffer_.InsertLine(insert_row, "");
+    InsertLineAt(insert_row, "");
     EnterInsert({insert_row, 0}, count, above ? InsertState::Kind::LineAbove : InsertState::Kind::LineBelow);
 }
 
@@ -808,5 +829,20 @@ void Editor::SearchJump(size_t count, bool forward, bool include_current) {
         pos = found;
     }
     window_.SetCursor(buffer_, pos, false);
+}
+
+void Editor::InsertLineAt(std::size_t row, const std::string& content) {
+    window_.NotifyLinesInserted(row, 1);
+    buffer_.InsertLine(row, content);
+}
+
+void Editor::EraseLineAt(std::size_t row) {
+    window_.NotifyLinesDeleted(row, 1);
+    buffer_.EraseLine(row);
+}
+
+void Editor::SplitLineAt(std::size_t row, std::size_t column) {
+    window_.NotifyLineSplit(row, column);
+    buffer_.SplitLine(row, column);
 }
 } // namespace sjtu

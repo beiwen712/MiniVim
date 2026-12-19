@@ -266,7 +266,41 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         return a;
         
     }
+    if(prefix_ == Prefix::Mark) {
+        prefix_ = Prefix::None;
+        count_accum_ = 0;
+        EditorAction a;
+        a.kind_ = ActionKind::SetMark;
+        a.ch_ = ch;
+        return a;
+    }
+    if(prefix_ == Prefix::MarkJump) {
+        prefix_ = Prefix::None;
+        size_t count = TakeCount();
+        const bool had_count = has_explicit_count_;
+        if(pending_op_.has_value()) {
+            EditorAction a;
+            a.kind_ = *pending_op_;
+            a.motion_ = Motion::Mark;
+            a.reg_ = pending_reg_;
+            a.count_ = pending_count_ * count;
+            a.has_count_ = has_pending_count_ || had_count;
+            a.linewise_ = false;
+            a.ch_ = ch;
+            ResetAll();
+            return a;
+        }
+        EditorAction a;
+        a.kind_ = ActionKind::Move;
+        a.motion_ = Motion::Mark;
+        a.count_ = count;
+        a.has_count_ = had_count;
+        a.ch_ = ch;
+        return a;
+    }
     // 5) 起始前缀
+    if(ch == 'm') { prefix_ = Prefix::Mark; return {};}
+    if(ch == '`') { prefix_ = Prefix::MarkJump; return{};}
     if(ch == '"') { prefix_ = Prefix::Register; return {};}
     if(ch == 'r') { prefix_ = Prefix::Replace; return {};}
     if(ch == 'g') { prefix_ = Prefix::G; return {};}

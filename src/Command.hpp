@@ -53,6 +53,8 @@ enum class ActionKind {
     SearchBackward, // ?
     SearchNext, // n
     SearchPrev, // N
+
+    SetMark,
 };
 
 //EditorAction是在NormalMode下我们的Editor真正收到的指令,在Editor中会根据传入的Action的不同让各模块做出对应的处理
@@ -92,7 +94,7 @@ private:
     
     bool has_motion_count_ = false;
     bool has_pending_count_ = false;
-    enum class Prefix {None, G, Register, Replace } prefix_ = Prefix::None;
+    enum class Prefix {None, G, Register, Replace, Mark, MarkJump } prefix_ = Prefix::None;
 
     void ResetAll();
     size_t TakeCount();

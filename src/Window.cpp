@@ -533,4 +533,41 @@ void Window::MoveToLineKeepVisualColumn(const Buffer& b, std::size_t row) {
     cursor_.column_ = std::min(col, max_col);
     EnsureCursorVisible(b);
 }
+void Window::SetMark(char name) {
+    if(name >= 'a' && name <= 'z') {
+        marks_[name] = cursor_;
+    }
+}
+std::optional<Position> Window::GetMark(char name) const {
+    auto it = marks_.find(name);
+    if(it == marks_.end()) return std::nullopt;
+    return it->second;
+}
+void Window::NotifyLinesInserted(std::size_t row, std::size_t count) {
+    for(auto& [name, pos] : marks_) {
+        if(pos.row_ >= row) pos.row_ += count;
+    }
+}
+void Window::NotifyLinesDeleted(std::size_t row, std::size_t count) {
+    for(auto it = marks_.begin(); it != marks_.end(); ) {
+        if(it->second.row_ >= row && it->second.row_ < row + count) {
+            it = marks_.erase(it);
+        } else if(it->second.row_ >= row + count) {
+            it->second.row_ -= count;
+            ++it;
+        } else {
+            ++it;
+        }
+    }
+}
+void Window::NotifyLineSplit(std::size_t row, std::size_t column) {
+    for(auto& [name, pos] : marks_) {
+        if(pos.row_ > row) {
+            pos.row_ += 1;
+        } else if(pos.row_ == row && pos.column_ >= column) {
+            pos.row_ += 1;
+            pos.column_ -= column;
+        }
+    }
+}
 } // namespace sjtu

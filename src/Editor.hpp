@@ -101,7 +101,9 @@ private:
     void ExecuteInsertLine(const EditorAction& action, bool above);
     void ExecuteInsertAtLine(const EditorAction& action, bool at_end);
 
-
+    void InsertLineAt(std::size_t row, const std::string& content);
+    void EraseLineAt(std::size_t row);
+    void SplitLineAt(std::size_t row, std::size_t column);
 };
 
 } // namespace sjtu

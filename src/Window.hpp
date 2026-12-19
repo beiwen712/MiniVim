@@ -8,7 +8,8 @@ Window保存光标位置和正文的可见区域,根据Buffer的行数和行长�
 
 #include "Buffer.hpp"
 #include "Types.hpp"
-
+#include <map>
+#include <optional>
 
 namespace sjtu {
 
@@ -26,6 +27,12 @@ public:
     void SetCursor(const Buffer& buffer, Position position, bool allow_line_end);
     const Position& GetCursor() const ;
     const Viewport& GetViewport() const ;
+
+    void SetMark(char name);
+    std::optional<Position> GetMark(char name) const;
+    void NotifyLinesInserted(std::size_t row, std::size_t count);
+    void NotifyLinesDeleted(std::size_t row, std::size_t count);
+    void NotifyLineSplit(std::size_t row, std::size_t column);
 
 private:
     void MoveLeft(const Buffer& buffer, size_t count);
@@ -52,6 +59,8 @@ private:
     Position cursor_{}; //Buffer中的光标位置
     Viewport viewport_{}; //正文可见区域及其滚动偏移
     size_t desired_column_{0}; //上下移动时希望保持的显示列,经过短行时也保留这个目标
+
+    std::map<char, Position> marks_; //维护标记
 };
 
 } // namespace sjtu

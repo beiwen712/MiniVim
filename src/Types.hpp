@@ -64,6 +64,8 @@ enum class Motion {
     BigWordEndBackward,
 
     MatchingBracket,
+
+    Mark,
 };
 
 } // namespace sjtu
