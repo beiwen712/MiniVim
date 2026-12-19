@@ -90,7 +90,7 @@ std::string Renderer::Render(const Buffer& buffer, const Window& window, const R
         cursor_row = viewport.rows_;
         cursor_column = 1 + state.command_.size();
     } else {
-         Position cursor = window.GetCursor();
+        Position cursor = window.GetCursor();
         cursor_row = (cursor.row_ >= viewport.top_) ? cursor.row_ - viewport.top_ : 0;
         //计算cursor_row和cursor_column即可    
         if(cursor.row_ < buffer.GetLineCount()) {

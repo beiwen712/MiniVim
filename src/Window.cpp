@@ -221,8 +221,7 @@ void Window::EnsureCursorVisible(const Buffer& buffer) {
 
     const std::string& line = buffer.GetLineAt(cursor_.row_);
     size_t cursor_render_col = BufferColumnToCursorColumn(line, cursor_.column_);
-    size_t line_render_width = BufferColumnToCursorColumn(line, line.size());
-
+    size_t line_render_width = BufferColumnToRenderColumn(line, line.size());
 /*    if(cursor_render_col < viewport_.left_) { // 向左
         viewport_.left_ = cursor_render_col;
     } else if(cursor_render_col + 1>= viewport_.left_ + viewport_.columns_) { //向右
@@ -241,7 +240,6 @@ void Window::EnsureCursorVisible(const Buffer& buffer) {
             viewport_.left_ = max_left;
         }
     }
-    // throw std::runtime_error("Not implemented.");
 }
 
 const Position& Window::GetCursor() const {
