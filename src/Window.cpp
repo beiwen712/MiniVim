@@ -570,13 +570,9 @@ void Window::NotifyLineSplit(std::size_t row, std::size_t column) {
 void Window::NotifyLineJoined(std::size_t row, std::size_t row_len, bool added_space, bool next_empty) {
     for(auto it = marks_.begin(); it != marks_.end(); ) {
         if(it->second.row_ == row + 1) {
-            if(next_empty) {
-                it = marks_.erase(it);
-            } else {
-                it->second.row_ = row;
-                it->second.column_ = row_len + (added_space ? 1 : 0) + it->second.column_;
-                ++it;
-            }
+            it->second.row_ = row;
+            it->second.column_ = row_len + (added_space ? 1 : 0) + it->second.column_;
+            ++it;
         } else if(it->second.row_ > row + 1) {
             it->second.row_ -= 1;
             ++it;
