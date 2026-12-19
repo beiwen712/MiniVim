@@ -86,6 +86,8 @@ private:
     bool search_mode_{false};
     SearchState search_;
     std::string search_input_;
+    size_t search_count_{1};
+    bool search_has_count{false};
     void ExecuteSearch();
     void SearchJump(size_t count, bool forward, bool include_current);
 

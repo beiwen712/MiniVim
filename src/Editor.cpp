@@ -186,6 +186,7 @@ void Editor::Execute(const EditorAction& action) {
         mode_ = Mode::CommandLine;
         message_.clear();
         command_.clear();
+        search_mode_ = false;
         //记得清空当前的message之类的遗留状态
         return;
     case ActionKind::Delete:
@@ -220,6 +221,8 @@ void Editor::Execute(const EditorAction& action) {
         search_mode_ = true;
         search_input_.clear();
         search_.forward_ = (action.kind_ == ActionKind::SearchForward);
+        search_count_ = action.count_;
+        search_has_count = action.has_count_;
         break;
     case ActionKind::SearchNext:
         if(search_.valid_ && !search_.pattern_.empty())
@@ -376,6 +379,7 @@ void Editor::HandleCommandLine(KeyEvent key) {
     //命令内容保存在command_中,不修改Buffer
     if(key.code_ == KeyCode::Escape) {
         LeaveCommandLine();
+        search_mode_ = false;
         return ;
     }
     //Escape取消命令,Enter执行命令,Backspace/Delete删除末尾字符,可打印字符追加到末尾
@@ -825,20 +829,39 @@ void Editor::ExecuteSearch() {
         search_.pattern_ = command_;
         search_.valid_ = true;
     }
-    SearchJump(1, search_.forward_, true);
+    size_t count = search_has_count ? search_count_ : 1;
+    SearchJump(count, search_.forward_, true);
+    search_has_count = false;
+    search_count_ = 1;
 }
 
 void Editor::SearchJump(size_t count, bool forward, bool include_current) {
     if(!search_.valid_ || search_.pattern_.empty()) return;
     if(count == 0) count = 1;
     Position pos = window_.GetCursor();
+    Position anchor = pos;
+    bool has_anchor = false;
     for(size_t i = 0; i < count; ++i) {
         bool first = (i == 0);
+        bool inc = first && include_current;
         Position found = FindNext(buffer_, pos, search_.pattern_, forward, first && include_current);
         if(found.row_ == pos.row_ && found.column_ == pos.column_) {
-            break;
+            if(!inc) break;
         }
         pos = found;
+        if(first) {
+            anchor = pos;
+            has_anchor = true;
+        } else if(has_anchor && pos.row_ == anchor.row_ && pos.column_ == anchor.column_) {
+            size_t cycle = i;
+            size_t remaining = (count - i - 1) % cycle;
+            for(size_t j = 0; j < remaining; ++j) {
+                Position f = FindNext(buffer_, pos, search_.pattern_, forward, false);
+                if(f.row_ == pos.row_ && f.column_ == pos.column_) break;
+                pos = f;
+            }
+            break;
+        }
     }
     window_.SetCursor(buffer_, pos, false);
 }
