@@ -829,14 +829,18 @@ void Editor::ExecuteJoinLines(const EditorAction& action) {
         if(row + 1 >= buffer_.GetLineCount()) break;
         const bool next_empty = buffer_.GetLineAt(row + 1).empty();
         const std::string& a = buffer_.GetLineAt(row);
-        const std::string& b = Trim(buffer_.GetLineAt(row + 1));
+        const std::string& b_orig = buffer_.GetLineAt(row + 1);
+        size_t b_start = 0;
+        while(b_start < b_orig.size() && 
+            (b_orig[b_start] == ' ' || b_orig[b_start] == '\t')) ++b_start;
+        const std::string& b = b_orig.substr(b_start);
+
         const std::size_t row_len = a.size();
-        // const bool next_empty = b.empty();
         std::string merged = a;
         bool added_space = false;
         if(!a.empty() && !b.empty()
             && a.back() != ' ' && a.back() != '\t'
-            && b.front() != ' ' && b.front() != '\t') {
+            && b.front() != ')') {
             merged += ' ';
             added_space = true;
         }
