@@ -823,10 +823,12 @@ void Editor::ExecuteJoinLines(const EditorAction& action) {
     size_t count = action.count_;
     size_t times = std::max<size_t>(2, count) - 1;
     size_t cursor_col = 0;
+    bool did_join = false;
 
     for(size_t i = 0; i < times; ++i) {
         size_t row = window_.GetCursor().row_;
         if(row + 1 >= buffer_.GetLineCount()) break;
+        did_join = true;
         const bool next_empty = buffer_.GetLineAt(row + 1).empty();
         const std::string& a = buffer_.GetLineAt(row);
         const std::string& b_orig = buffer_.GetLineAt(row + 1);
@@ -851,7 +853,7 @@ void Editor::ExecuteJoinLines(const EditorAction& action) {
         window_.NotifyLineJoined(row, row_len, added_space, next_empty);
         buffer_.EraseLine(row + 1);
     }
-
+    if(!did_join) return;
     size_t row = window_.GetCursor().row_;
 
     // J
