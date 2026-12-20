@@ -281,6 +281,9 @@ void Editor::Execute(const EditorAction& action) {
     case ActionKind::SetMark:
         window_.SetMark(action.ch_);
         return;
+    case ActionKind::ReplaceChar:
+        ExecuteReplaceChar(action);
+        return;
     default:
         break;
     }
@@ -910,5 +913,26 @@ void Editor::EraseLineAt(std::size_t row) {
 void Editor::SplitLineAt(std::size_t row, std::size_t column) {
     window_.NotifyLineSplit(row, column);
     buffer_.SplitLine(row, column);
+}
+
+void Editor::ExecuteReplaceChar(const EditorAction& action) {
+    const Position p = window_.GetCursor();
+    const std::size_t row = p.row_;
+    const std::size_t col = p.column_;
+    const std::size_t count = action.count_;
+    const char ch = action.ch_;
+
+    const std::string& line = buffer_.GetLineAt(row);
+
+    if(line.empty()) return;
+    if(col >= line.size()) return;
+    if(count > line.size() - col) return;
+
+    std::string new_line = line;
+    for(std::size_t i = 0; i < count; ++i) {
+        new_line[col + i] = ch;
+    }
+    buffer_.SetLine(row, new_line);
+    window_.SetCursor(buffer_, {row, col + count - 1}, false);
 }
 } // namespace sjtu

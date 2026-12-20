@@ -196,6 +196,10 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
     }
     // 2)
     if(key.code_ != KeyCode::Character) {
+        if(prefix_ == Prefix::Replace) {
+            ResetAll();
+            return {};
+        }
         if(pending_op_.has_value() || prefix_ != Prefix::None || count_accum_ > 0) {
             return {};
         }
@@ -210,6 +214,16 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
     }
 
     char ch = key.value_;
+    //应该先 replace 前缀
+    if(prefix_ == Prefix::Replace) {
+        prefix_ = Prefix::None;
+        EditorAction a; 
+        a.kind_ = ActionKind::ReplaceChar;
+        a.ch_ = ch;
+        a.count_ = TakeCount();
+        a.has_count_ = has_explicit_count_;
+        return a;
+    }
     // 数字积累，特判 0 
     if((ch >= '1' && ch <= '9') || ((ch == '0') && count_accum_ > 0)) {
         const size_t digit = static_cast<size_t>(ch - '0');
@@ -223,14 +237,7 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         return {};
     }
     
-    if(prefix_ == Prefix::Replace) {
-        prefix_ = Prefix::None;
-        EditorAction a; 
-        a.kind_ = ActionKind::ReplaceChar;
-        a.ch_ = ch;
-        a.count_ = TakeCount();
-        return a;
-    }
+    
 
     if(prefix_ == Prefix::Register) {
         pending_reg_ = ch;
