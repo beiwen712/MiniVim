@@ -213,21 +213,29 @@ void Window::ApplyMotion(const Buffer& buffer, Motion motion, std::size_t count,
 void Window::EnsureCursorVisible(const Buffer& buffer) {
     //1. 光标高于或低于可见区域时,调整top_,使光标刚好进入区域
     //2. 把光标的字符下标换算成显示列,再用相同思路调整left_
+    const size_t rows = (viewport_.rows_ == 0) ? 1 : viewport_.rows_;
+    const size_t cols = (viewport_.columns_ == 0) ? 1 : viewport_.columns_;
+    const size_t total = buffer.GetLineCount();
+    if(total == 0) return;
+    if(cursor_.row_ >= total) cursor_.row_ = total - 1;
+
     if(cursor_.row_ < viewport_.top_) { // 向上
         viewport_.top_ = cursor_.row_;
-    } else if(cursor_.row_ >= viewport_.top_ + viewport_.rows_) { //向下
-        viewport_.top_ = cursor_.row_ - viewport_.rows_ + 1;
+    } else if(cursor_.row_ >= viewport_.top_ + rows) { //向下
+        viewport_.top_ = cursor_.row_ - rows + 1;
+    }
+    const size_t max_top = (total > rows) ? (total - rows) : 0;
+    if(viewport_.top_ > max_top) viewport_.top_ = max_top;
+
+    const size_t cell = CursorRenderColumn(buffer);
+    if(cell < viewport_.left_ || cell >= viewport_.left_ + cols) {
+        viewport_.left_ = (cell >= cols / 2) ? (cell - cols / 2) : 0;
     }
 
-    const std::string& line = buffer.GetLineAt(cursor_.row_);
+/*    const std::string& line = buffer.GetLineAt(cursor_.row_);
     size_t cursor_render_col = CursorRenderColumn(buffer);
     size_t line_render_width = BufferColumnToRenderColumn(line, line.size());
     const size_t extent = line_render_width + (caret_after_text ? 1 : 0);   
-/*    if(cursor_render_col < viewport_.left_) { // 向左
-        viewport_.left_ = cursor_render_col;
-    } else if(cursor_render_col + 1>= viewport_.left_ + viewport_.columns_) { //向右
-        viewport_.left_ = cursor_render_col + 1 - viewport_.columns_ + 1;
-    }*/
     if(extent <= viewport_.columns_) {
         viewport_.left_ = 0;
     } else {   
@@ -240,7 +248,7 @@ void Window::EnsureCursorVisible(const Buffer& buffer) {
         if(viewport_.left_ > max_left) {
             viewport_.left_ = max_left;
         }
-    }
+    } */
 }
 
 const Position& Window::GetCursor() const {
