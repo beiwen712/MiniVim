@@ -32,7 +32,7 @@ std::string Trim(std::string value) {
         return "";
     }
     auto right_rev = std::find_if(value.rbegin(), value.rend(), not_space);
-    auto right=right_rev.base();
+    auto right = right_rev.base();
     return std::string(left, right);
     // throw std::runtime_error("Not implemented.");
 }
@@ -731,13 +731,7 @@ void Editor::ExecutePut(const EditorAction& action) {
     if(r.linewise_) {
         std::vector<std::string> lines;
         std::string cur;
-
-        std::string text = r.content_;
-        if(buffer_.GetLineCount() == 1 && buffer_.GetLineAt(0).empty()) {
-            text = (action.ch_ == 'p') ? ("\n" + text) : (text + "\n");
-        }
-//?
-        for(char c : text) {
+        for(char c : r.content_) {
             if(c == '\n') { lines.push_back(cur); cur.clear(); }
             else cur += c;
         }
@@ -827,15 +821,17 @@ void Editor::ExecuteDeleteChar(const EditorAction& action, bool backward) {
 
 void Editor::ExecuteJoinLines(const EditorAction& action) {
     size_t count = action.count_;
-    size_t times = (count <= 1) ? 1 : count - 1;
+    size_t times = std::max<size_t>(2, count) - 1;
+    size_t cursor_col = 0;
+
     for(size_t i = 0; i < times; ++i) {
         size_t row = window_.GetCursor().row_;
         if(row + 1 >= buffer_.GetLineCount()) break;
-
+        const bool next_empty = buffer_.GetLineAt(row + 1).empty();
         const std::string& a = buffer_.GetLineAt(row);
-        const std::string& b = buffer_.GetLineAt(row + 1);
+        const std::string& b = Trim(buffer_.GetLineAt(row + 1));
         const std::size_t row_len = a.size();
-        const bool next_empty = b.empty();
+        // const bool next_empty = b.empty();
         std::string merged = a;
         bool added_space = false;
         if(!a.empty() && !b.empty()
@@ -844,6 +840,7 @@ void Editor::ExecuteJoinLines(const EditorAction& action) {
             merged += ' ';
             added_space = true;
         }
+        cursor_col = a.size();
         merged += b;
 
         buffer_.SetLine(row, merged);  
@@ -856,7 +853,13 @@ void Editor::ExecuteJoinLines(const EditorAction& action) {
     // J
     if(row < buffer_.GetLineCount()) {
         const auto& line = buffer_.GetLineAt(row);
-        window_.SetCursor(buffer_, {row, line.empty() ? 0 : line.size() - 1}, false);
+        size_t col = cursor_col;
+        if(line.empty()) {
+            col = 0;
+        } else if(col >= line.size()) {
+            col = line.size() - 1;
+        }
+        window_.SetCursor(buffer_, {row, col}, false);
     }
 }
 
