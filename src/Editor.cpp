@@ -748,7 +748,6 @@ void Editor::ExecutePut(const EditorAction& action) {
             && (first[first_non_blank] == ' ' || first[first_non_blank] == '\t'))
             ++first_non_blank;
         if(first_non_blank >= first.size()) first_non_blank = first.empty() ? 0 : first.size() - 1;
-        size_t last_copy_first_row = insert_row + (count - 1) * lines.size();
         window_.SetCursor(buffer_, {insert_row, first_non_blank}, false);
         return;
     }
@@ -762,7 +761,7 @@ void Editor::ExecutePut(const EditorAction& action) {
 
     if(action.ch_ == 'p' && !buffer_.GetLineAt(row).empty()) ++col;
     for(size_t co = 0; co < count; ++co) {
-        for(char c : r.content_) {
+        for(char c : text) {
             if(c == '\n') {
                 SplitLineAt(row, col);
                 ++row;
