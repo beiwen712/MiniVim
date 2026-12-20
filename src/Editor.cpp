@@ -721,7 +721,9 @@ void Editor::ExecutePut(const EditorAction& action) {
     char key = action.reg_ == 0 ? '"' : action.reg_;
     auto it = registers_.find(key);
     // std::cerr << it -> second.content_; system("pause");
-    if(it == registers_.end() || it -> second.content_.empty()) return;
+
+    if(it == registers_.end()) return;
+    if(!it->second.linewise_ && it->second.content_.empty()) return;
     const Register r = it -> second;
     Position p = window_.GetCursor();
 
@@ -757,7 +759,7 @@ void Editor::ExecutePut(const EditorAction& action) {
     if(buffer_.GetLineCount() == 1 && buffer_.GetLineAt(0).empty()) {
         text = (action.ch_ == 'p') ? ("\n" + text) : (text + "\n");
     }
-    
+
     if(action.ch_ == 'p' && !buffer_.GetLineAt(row).empty()) ++col;
     for(size_t co = 0; co < count; ++co) {
         for(char c : r.content_) {
