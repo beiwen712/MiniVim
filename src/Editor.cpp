@@ -182,6 +182,14 @@ void Editor::ProcessKey(KeyEvent key) {
         running_ = false;
         return;
     }
+
+    if(recording_ && mode_ == Mode::Normal && key.code_ == KeyCode::Character && key.value_ == 'q') {
+        StopRecording();
+        return;
+    }
+    if(recording_) {
+        RecordKey(key);
+    }
     //2. 按当前模式分发给命令行或插入模式的处理函数
     switch(mode_) {
         case Mode::Insert:
@@ -296,7 +304,17 @@ void Editor::Execute(const EditorAction& action) {
     case ActionKind::Outdent:
         ExecuteIndent(action, action.kind_ == ActionKind::Indent);
         return;
-
+    case ActionKind::StartRecord:
+        recording_ = true;
+        recording_reg_ = action.ch_;
+        recording_keys_.clear();
+        return;
+    case ActionKind::ReplayMacro:
+        ReplayMacro(action.ch_, action.count_);
+        return;
+    case ActionKind::ReplayLastMacro:
+        ReplayLastMacro(action.count_);
+        return;
     default:
         break;
     }
@@ -1031,5 +1049,95 @@ void Editor::ExecuteIndent(const EditorAction& action, bool right) {
     }
     window_.SetCursor(buffer_, {r1, col}, false);
 }
+
+void Editor::RecordKey(KeyEvent key) {
+    switch(key.code_) {
+        case KeyCode::Character:
+            recording_keys_.push_back(key.value_);
+            break;
+        case KeyCode::Escape:
+            recording_keys_.push_back('\x1b');
+            break;
+        case KeyCode::Enter:
+            recording_keys_.push_back('\r');
+            break;
+        case KeyCode::Backspace:
+            recording_keys_.push_back('\x7f');
+            break;
+        case KeyCode::Delete:
+            recording_keys_ += "\x1b[3~";
+            break;
+        default:
+            break;
+    }
+}
+void Editor::StopRecording() {
+    if(!recording_) return;
+    recording_ = false;
+    char key = recording_reg_ == 0 ? '"' : recording_reg_;
+    registers_[key] = Register{recording_keys_, false};
+    if(key != '"') registers_['"'] = registers_[key];
+    last_recording_reg_ = recording_reg_;
+    recording_keys_.clear();
+    recording_reg_ = 0;
+}
+
+std::vector<KeyEvent> Editor::StringToKeys(const std::string& s) {
+    std::vector<KeyEvent> keys;
+    std::size_t i = 0;
+    while(i < s.size()) {
+        unsigned char c = static_cast<unsigned char>(s[i]);
+        if(c == '\x1b') {
+            if(i + 1 < s.size() && s[i + 1] == '[') {
+                std::size_t j = i + 2;
+                while(j <  s.size() && !std::isalpha(static_cast<unsigned char>(s[j])) && s[j] != '~') {
+                    ++j;
+                }
+                if(j < s.size()) {
+                    if(s[j] == '~' && j >= i + 3 && s[i + 2] == '3') {
+                        keys.push_back({KeyCode::Delete, 0});
+                    } else if(s[j] == 'A') keys.push_back({KeyCode::ArrowUp, 0});
+                    else if(s[j] == 'B') keys.push_back({KeyCode::ArrowDown, 0});
+                    else if(s[j] == 'C') keys.push_back({KeyCode::ArrowRight, 0});
+                    else if(s[j] == 'D') keys.push_back({KeyCode::ArrowLeft, 0});
+                    i = j + 1;
+                    continue;
+                }
+            }
+            keys.push_back({KeyCode::Escape, 0});
+            ++i;
+        } else if(c == '\r' || c == '\n') {
+            keys.push_back({KeyCode::Enter, 0});
+            ++i;
+        } else if(c == '\x7f' || c == '\b') {
+            keys.push_back({KeyCode::Backspace, 0});
+            ++i;
+        } else {
+            keys.push_back({KeyEvent::Character(static_cast<char>(c))});
+            ++i;
+        }
+    } 
+    return keys;
+}
+
+void Editor::ReplayMacro(char reg, std::size_t count) {
+    auto it = registers_.find(reg);
+    if(it == registers_.end() || it->second.content_.empty()) return;
+    const std::string text = it->second.content_;
+    auto keys = StringToKeys(text);
+    if(keys.empty()) return;
+    if(count == 0) count = 1;
+    for(size_t c = 0; c < count; ++c) {
+        for(const auto& k : keys) {
+            ProcessKey(k);
+            if(!running_) return;
+        }
+    }
+}
+void Editor::ReplayLastMacro(std::size_t count) {
+    if(last_recording_reg_ == 0) return;
+    ReplayMacro(last_recording_reg_, count); 
+}
+
 } // namespace sjtu
 

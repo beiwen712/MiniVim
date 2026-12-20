@@ -55,6 +55,10 @@ enum class ActionKind {
     SearchPrev, // N
 
     SetMark,
+
+    StartRecord,     // q
+    ReplayMacro,     // @
+    ReplayLastMacro, // Q
 };
 
 //EditorAction是在NormalMode下我们的Editor真正收到的指令,在Editor中会根据传入的Action的不同让各模块做出对应的处理
@@ -94,7 +98,7 @@ private:
     
     bool has_motion_count_ = false;
     bool has_pending_count_ = false;
-    enum class Prefix {None, G, Register, Replace, Mark, MarkJump } prefix_ = Prefix::None;
+    enum class Prefix {None, G, Register, Replace, Mark, MarkJump, Macro, MacroPlay } prefix_ = Prefix::None;
 
     void ResetAll();
     size_t TakeCount();

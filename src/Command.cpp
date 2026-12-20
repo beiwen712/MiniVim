@@ -181,6 +181,10 @@ EditorAction NormalModeParser::TranslateCommand(char ch) {
             a.has_count_ = has_explicit_count_;
             break;
         }
+        case 'Q': {
+            a = MakeCommand(ActionKind::ReplayLastMacro, count);
+            break;
+        }
         default:
             ResetAll();
             return {};
@@ -277,6 +281,33 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         return a;
         
     }
+    if(prefix_ == Prefix::Macro) {
+        prefix_ = Prefix::None;
+        if(ch >= 'a' && ch <= 'z') {
+            count_accum_ = 0;
+            EditorAction a;
+            a.kind_ = ActionKind::StartRecord;
+            a.ch_ = ch;
+            return a;
+        }
+        ResetAll();
+        return {};
+    }
+    if(prefix_ == Prefix::MacroPlay) {
+        prefix_ = Prefix::None;
+        if(ch >= 'a' && ch <= 'z') {
+            size_t count = TakeCount();
+            EditorAction a;
+            a.kind_ = ActionKind::ReplayMacro;
+            a.ch_ = ch;
+            a.count_ = count;
+            a.has_count_ = has_explicit_count_;
+            return a;
+        }
+        ResetAll();
+        return {};
+    }
+
     if(prefix_ == Prefix::Mark) {
         prefix_ = Prefix::None;
         count_accum_ = 0;
@@ -316,6 +347,8 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
     if(ch == '"') { prefix_ = Prefix::Register; return {};}
     if(ch == 'r') { prefix_ = Prefix::Replace; return {};}
     if(ch == 'g') { prefix_ = Prefix::G; return {};}
+    if(ch == 'q') { prefix_ = Prefix::Macro; return {};}
+    if(ch == '@') { prefix_ = Prefix::MacroPlay; return {};}
 
     // 6) 操作符
     if(ch == 'd' || ch == 'c' || ch == 'y' || ch == '<' || ch == '>') {

@@ -90,6 +90,8 @@ private:
     
     bool search_has_count{false};
     std::size_t search_count_{1};
+  
+
     void ExecuteSearch();
     void SearchJump(size_t count, bool forward);
 
@@ -111,6 +113,18 @@ private:
 
     void ExecuteReplaceChar(const EditorAction& action);
     void ExecuteIndent(const EditorAction& action, bool right);
+
+      //MacroPlay
+    bool recording_ = false;
+    char recording_reg_ = 0;
+    std::string recording_keys_;
+    char last_recording_reg_ = 0;
+
+    void RecordKey(KeyEvent key);
+    void StopRecording();
+    void ReplayMacro(char reg, std::size_t count);
+    void ReplayLastMacro(std::size_t count);
+    static std::vector<KeyEvent> StringToKeys(const std::string& s);
 };
 
 } // namespace sjtu
