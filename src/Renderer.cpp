@@ -56,14 +56,8 @@ std::string Renderer::Render(const Buffer& buffer, const Window& window, const R
     }  
 
     std::string bottom;
-    std::size_t caret_column = 0;
     if (state.mode_ == Mode::CommandLine) {
-        std::string raw = std::string(1, state.search_prompt_) + state.command_;
-        std::size_t win = std::max<std::size_t>(2, width);
-        std::size_t want = raw.size();
-        std::size_t off = (want + 1 > win) ? (want + 1 - win) : 0;
-        bottom = raw.substr(off);
-        caret_column = want - off;
+        bottom = std::string(1, state.search_prompt_) + state.command_;
     } else if (!state.message_.empty()) {
         bottom = state.message_;
     } else if (state.mode_ == Mode::Insert) {
@@ -108,6 +102,7 @@ std::string Renderer::ExpandForDisplay(std::string_view line, std::size_t left, 
         std::size_t hi = std::min(next_column, left + width);
         if(lo < hi) {
             if(ch == '\t') {
+                assert(0);
                 content.append(hi - lo, ' ');
             } else {
                 content.push_back(ch);
