@@ -234,6 +234,32 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         a.has_count_ = has_explicit_count_;
         return a;
     }
+        if(prefix_ == Prefix::Macro) {
+        prefix_ = Prefix::None;
+        if(ch >= 'a' && ch <= 'z') {
+            count_accum_ = 0;
+            EditorAction a;
+            a.kind_ = ActionKind::StartRecord;
+            a.ch_ = ch;
+            return a;
+        }
+        ResetAll();
+        return {};
+    }
+    if(prefix_ == Prefix::MacroPlay) {
+        prefix_ = Prefix::None;
+        if(ch >= 'a' && ch <= 'z') {
+            size_t count = TakeCount();
+            EditorAction a;
+            a.kind_ = ActionKind::ReplayMacro;
+            a.ch_ = ch;
+            a.count_ = count;
+            a.has_count_ = has_explicit_count_;
+            return a;
+        }
+        ResetAll();
+        return {};
+    }
     // 数字积累，特判 0 
     if((ch >= '1' && ch <= '9') || ((ch == '0') && count_accum_ > 0)) {
         const size_t digit = static_cast<size_t>(ch - '0');
@@ -287,32 +313,7 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         return a;
         
     }
-    if(prefix_ == Prefix::Macro) {
-        prefix_ = Prefix::None;
-        if(ch >= 'a' && ch <= 'z') {
-            count_accum_ = 0;
-            EditorAction a;
-            a.kind_ = ActionKind::StartRecord;
-            a.ch_ = ch;
-            return a;
-        }
-        ResetAll();
-        return {};
-    }
-    if(prefix_ == Prefix::MacroPlay) {
-        prefix_ = Prefix::None;
-        if(ch >= 'a' && ch <= 'z') {
-            size_t count = TakeCount();
-            EditorAction a;
-            a.kind_ = ActionKind::ReplayMacro;
-            a.ch_ = ch;
-            a.count_ = count;
-            a.has_count_ = has_explicit_count_;
-            return a;
-        }
-        ResetAll();
-        return {};
-    }
+
 
     if(prefix_ == Prefix::Mark) {
         prefix_ = Prefix::None;
