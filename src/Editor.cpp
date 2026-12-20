@@ -292,6 +292,11 @@ void Editor::Execute(const EditorAction& action) {
     case ActionKind::ReplaceChar:
         ExecuteReplaceChar(action);
         return;
+    case ActionKind::Indent:
+    case ActionKind::Outdent:
+        ExecuteIndent(action, action.kind_ == ActionKind::Indent);
+        return;
+
     default:
         break;
     }
