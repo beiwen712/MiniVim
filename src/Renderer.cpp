@@ -1,6 +1,6 @@
 #include "Renderer.hpp"
 #include "TextLayout.hpp"
-
+#include <assert.h>
 //
 // #include <fstream>
 namespace sjtu {
@@ -102,6 +102,7 @@ std::string Renderer::ExpandForDisplay(std::string_view line, std::size_t left, 
         std::size_t hi = std::min(next_column, left + width);
         if(lo < hi) {
             if(ch == '\t') {
+                assert(0);
                 content.append(hi - lo, ' ');
             } else {
                 content.push_back(ch);
