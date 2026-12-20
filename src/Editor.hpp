@@ -110,6 +110,7 @@ private:
     void SplitLineAt(std::size_t row, std::size_t column);
 
     void ExecuteReplaceChar(const EditorAction& action);
+    void ExecuteIndent(const EditorAction& action, bool right);
 };
 
 } // namespace sjtu

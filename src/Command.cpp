@@ -318,22 +318,32 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
     if(ch == 'g') { prefix_ = Prefix::G; return {};}
 
     // 6) 操作符
-    if(ch == 'd' || ch == 'c' || ch == 'y') {
-        ActionKind op = (ch == 'd') ? ActionKind::Delete
-                      : (ch == 'c') ? ActionKind::Change
-                      : ActionKind::Yank;
+    if(ch == 'd' || ch == 'c' || ch == 'y' || ch == '<' || ch == '>') {
+        ActionKind op;
+        switch(ch) {
+            case 'd': op = ActionKind::Delete; break;
+            case 'c': op = ActionKind::Change; break;
+            case 'y': op = ActionKind::Yank; break;
+            case '>': op = ActionKind::Indent; break;
+            case '<': op = ActionKind::Outdent; break;
+            default: break;
+        }
         if(pending_op_.has_value()) {
-            // dd / cc / yy
-            const bool has_second = (count_accum_ != 0);
-            size_t c2 = TakeCount();
-            EditorAction a;
-            a.kind_ = *pending_op_;
-            a.reg_ = pending_reg_;
-            a.count_ = pending_count_ * c2;
-            a.has_count_ = has_pending_count_ || has_second;
-            a.linewise_ = true;
+            if(*pending_op_ == op) {
+                // dd / cc / yy
+                const bool has_second = (count_accum_ != 0);
+                size_t c2 = TakeCount();
+                EditorAction a;
+                a.kind_ = *pending_op_;
+                a.reg_ = pending_reg_;
+                a.count_ = pending_count_ * c2;
+                a.has_count_ = has_pending_count_ || has_second;
+                a.linewise_ = true;
+                ResetAll();
+                return a;
+            }
             ResetAll();
-            return a;
+            return {};
         }
         pending_count_ = TakeCount();
         has_pending_count_ = has_explicit_count_;

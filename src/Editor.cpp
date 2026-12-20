@@ -10,9 +10,17 @@
 //在该文件中,有些函数我们完整保留了正确的实现,有些函数去掉了一些,其余的完全需要你自己填写
 namespace sjtu {
 
-namespace {
 //匿名namespace,提供了只给当前文件使用的辅助函数
+namespace {
+const size_t tabStop = 4;
+inline size_t NextScreenColumn(size_t column, char value) {
+    //返回从column开始显示value后的位置:Tab跳到下一个制表位,普通字符占1列
+    if (value == '\t') {
+        return column + (tabStop - (column % tabStop)); 
+    }
 
+    return column + 1;
+}
 std::string Trim(std::string value) {
     //去掉字符串两端的空白,保留中间的内容;全部是空白时返回空字符串
     //你可以分别从两端找到第一个非空白字符,注意反向迭代器转回正向迭代器时的边界
@@ -935,4 +943,60 @@ void Editor::ExecuteReplaceChar(const EditorAction& action) {
     buffer_.SetLine(row, new_line);
     window_.SetCursor(buffer_, {row, col + count - 1}, false);
 }
+
+void Editor::ExecuteIndent(const EditorAction& action, bool right) {
+    const Position start = window_.GetCursor();
+    std::size_t r1 = start.row_;
+    std::size_t r2 = start.row_;
+    if(action.motion_.has_value()) {
+        const Motion m = *action.motion_;
+        Position end = ComputeMotionEnd(action);
+
+        if(action.linewise_) {
+            bool is_vertical = (m == Motion::Up || m == Motion::Down);
+            if(is_vertical && end.row_ == start.row_) return;
+            r1 = std::min(start.row_, end.row_);
+            r2 = std::max(start.row_, end.row_);
+        } else {
+            if(start.row_ == end.row_ && start.column_ == end.column_) return;
+            Position lo = start, hi = end;
+            if(lo.row_ > hi.row_ || (lo.row_ == hi.row_ && lo.column_ > hi.column_)) {
+                std::swap(lo, hi);
+            }
+            r1 = lo.row_;
+            r2 = hi.row_;
+            //exclusive 且终点为较后行的第 0 列：不包含终点行
+            if(!MotionIsInclusive(m) && hi.column_ == 0 && hi.row_ > lo.row_) {
+                r2 = hi.row_ - 1;
+            }
+            if(r2 < r1) return;
+        }
+    } else {
+        r2 = std::min(start.row_ + action.count_ - 1, buffer_.GetLineCount() - 1);
+    }
+
+    for(std::size_t r = r1; r <= r2; ++r) {
+        const std::string& line = buffer_.GetLineAt(r);
+        if(line.empty()) continue;
+
+        std::size_t W = 0;
+        std::size_t idx = 0;
+        while(idx < line.size() && (line[idx] == ' ' || line[idx] == '\t')) {
+            W = NextScreenColumn(W, line[idx]);
+            ++idx;
+        }
+
+        std::size_t new_W = right ? (W + 4) : (W >= 4 ? W - 4 : 0);
+        std::string new_line = std::string(new_W, ' ') + line.substr(idx);
+        buffer_.SetLine(r, new_line);
+    }
+    const std::string& first_line = buffer_.GetLineAt(r1);
+    std::size_t col = 0;
+    while(col < first_line.size() && first_line[col] == ' ') ++col;
+    if(col >= first_line.size()) {
+        col = first_line.empty() ? 0 : first_line.size() - 1;
+    }
+    window_.SetCursor(buffer_, {r1, col}, false);
+}
 } // namespace sjtu
+
