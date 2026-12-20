@@ -745,14 +745,19 @@ void Editor::ExecutePut(const EditorAction& action) {
         while(first_non_blank < first.size()
             && (first[first_non_blank] == ' ' || first[first_non_blank] == '\t'))
             ++first_non_blank;
-        if(first_non_blank >= first.size()) first_non_blank = 0;
+        if(first_non_blank >= first.size()) first_non_blank = first.empty() ? 0 : first.size() - 1;
         size_t last_copy_first_row = insert_row + (count - 1) * lines.size();
-        window_.SetCursor(buffer_, {last_copy_first_row, first_non_blank}, false);
+        window_.SetCursor(buffer_, {insert_row, first_non_blank}, false);
         return;
     }
     // 逐字符插入
     size_t row = p.row_;
     size_t col = p.column_;
+    std::string text = r.content_;
+    if(buffer_.GetLineCount() == 1 && buffer_.GetLineAt(0).empty()) {
+        text = (action.ch_ == 'p') ? ("\n" + text) : (text + "\n");
+    }
+    
     if(action.ch_ == 'p' && !buffer_.GetLineAt(row).empty()) ++col;
     for(size_t co = 0; co < count; ++co) {
         for(char c : r.content_) {
