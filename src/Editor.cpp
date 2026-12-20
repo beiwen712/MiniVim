@@ -717,6 +717,7 @@ void Editor::WriteRegister(char reg, std::string content, bool linewise) {
 }
 
 void Editor::ExecutePut(const EditorAction& action) {
+    size_t count = action.count_ > 0 ? action.count_ : 1;
     char key = action.reg_ == 0 ? '"' : action.reg_;
     auto it = registers_.find(key);
     // std::cerr << it -> second.content_; system("pause");
@@ -734,8 +735,9 @@ void Editor::ExecutePut(const EditorAction& action) {
         }
         lines.push_back(cur);
         size_t insert_row = (action.ch_ == 'p') ? p.row_ + 1 : p.row_;
-        for(size_t i = 0; i < lines.size(); ++i) {
-            InsertLineAt(insert_row + i, lines[i]);
+        size_t total_rows = lines.size() * count;
+        for(size_t i = 0; i < total_rows; ++i) {
+            InsertLineAt(insert_row + i, lines[i % lines.size()]);
         }
 
         const auto& first = lines.front();
@@ -743,23 +745,27 @@ void Editor::ExecutePut(const EditorAction& action) {
         while(first_non_blank < first.size()
             && (first[first_non_blank] == ' ' || first[first_non_blank] == '\t'))
             ++first_non_blank;
-        window_.SetCursor(buffer_, {insert_row, first_non_blank}, false);
+        size_t last_copy_first_row = insert_row + (count - 1) * lines.size();
+        window_.SetCursor(buffer_, {last_copy_first_row, first_non_blank}, false);
         return;
     }
     // 逐字符插入
     size_t row = p.row_;
     size_t col = p.column_;
     if(action.ch_ == 'p' && !buffer_.GetLineAt(row).empty()) ++col;
-    for(char c : r.content_) {
-        if(c == '\n') {
-            SplitLineAt(row, col);
-            ++row;
-            col = 0;
-        } else {
-            buffer_.InsertCharacter(row, col, c);
-            ++col;
+    for(size_t co = 0; co < count; ++co) {
+        for(char c : r.content_) {
+            if(c == '\n') {
+                SplitLineAt(row, col);
+                ++row;
+                col = 0;
+            } else {
+                buffer_.InsertCharacter(row, col, c);
+                ++col;
+            }
         }
     }
+    
     // 光标落回插入的最后一个字符
     if(col > 0) {
         window_.SetCursor(buffer_, {row, col - 1}, false);
