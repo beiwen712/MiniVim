@@ -183,7 +183,7 @@ void Editor::ProcessKey(KeyEvent key) {
         return;
     }
 
-    if(recording_ && mode_ == Mode::Normal && key.code_ == KeyCode::Character && key.value_ == 'q') {
+    if(recording_ && mode_ == Mode::Normal && key.code_ == KeyCode::Character && key.value_ == 'q' && !normal_parser_.IsPending()) {
         StopRecording();
         return;
     }
@@ -1076,10 +1076,11 @@ void Editor::StopRecording() {
     recording_ = false;
     char key = recording_reg_ == 0 ? '"' : recording_reg_;
     registers_[key] = Register{recording_keys_, false};
-    if(key != '"') registers_['"'] = registers_[key];
+    // if(key != '"') registers_['"'] = registers_[key];
     last_recording_reg_ = recording_reg_;
     recording_keys_.clear();
     recording_reg_ = 0;
+    normal_parser_.reset();
 }
 
 std::vector<KeyEvent> Editor::StringToKeys(const std::string& s) {

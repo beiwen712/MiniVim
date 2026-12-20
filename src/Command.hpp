@@ -83,6 +83,10 @@ public:
 //把用户传入的新的key喂给parser,从parser生成当前的EditorAction,稍后转给Editor执行
 //这是核心接口,适合扩展和沿用
     EditorAction Feed(KeyEvent key);
+    bool IsPending() const {
+        return pending_op_.has_value() || prefix_ != Prefix::None;
+    }
+    void reset() { ResetAll(); }
 
 private:
 //两个辅助函数,从motion/actionkind直接生成对应editoraction,只对某些简单的情形生效.比如h,我们可以根据motion直接得到editoraction为{ActionKind::Move, Motion::h};

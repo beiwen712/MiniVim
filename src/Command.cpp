@@ -200,7 +200,13 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
     }
     // 2)
     if(key.code_ != KeyCode::Character) {
-        if(prefix_ == Prefix::Replace) {
+        if(prefix_ == Prefix::Replace ||
+           prefix_ == Prefix::Macro ||
+           prefix_ == Prefix::MacroPlay ||
+           prefix_ == Prefix::Mark ||
+           prefix_ == Prefix::MarkJump ||
+           prefix_ == Prefix::Register ||
+           prefix_ == Prefix::G) {
             ResetAll();
             return {};
         }
