@@ -139,6 +139,7 @@ void Window::Resize(ScreenSize terminal_size) {
     //修改视口即可
     viewport_.rows_ = std::max<std::size_t>(1, terminal_size.rows_ - 1);
     viewport_.columns_ = std::max<std::size_t>(1, terminal_size.columns_);
+    
     // throw std::runtime_error("Not implemented.");
 }
 
@@ -226,9 +227,12 @@ void Window::EnsureCursorVisible(const Buffer& buffer) {
     }
     const size_t max_top = (total > rows) ? (total - rows) : 0;
     if(viewport_.top_ > max_top) viewport_.top_ = max_top;
-
+    const auto& line = buffer.GetLineAt(cursor_.row_);
     const size_t cell = CursorRenderColumn(buffer);
-    if(cell < viewport_.left_ || cell >= viewport_.left_ + cols) {
+    const size_t width_ = BufferColumnToRenderColumn(line, line.size());
+    const size_t extent = std::max(width_, cell + 1);
+    if(extent <= cols) { viewport_.left_ = 0; }
+    else if(cell < viewport_.left_ || cell >= viewport_.left_ + cols) {
         viewport_.left_ = (cell >= cols / 2) ? (cell - cols / 2) : 0;
     }
 
