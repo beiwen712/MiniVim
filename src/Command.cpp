@@ -128,62 +128,65 @@ EditorAction NormalModeParser::MakeCommand(ActionKind kind, size_t count) {
     a.kind_ = kind;
     a.count_ = count;
     a.has_count_ = has_explicit_count_;
+    a.reg_ = pending_reg_;
     return a;
 }
-
 EditorAction NormalModeParser::TranslateCommand(char ch) {
     size_t count = TakeCount();
+    EditorAction a;
     switch(ch) {
-        case 'i': return MakeCommand(ActionKind::InsertBefore, count);
-        case 'a': return MakeCommand(ActionKind::InsertAfter, count);
-        case ':': return MakeCommand(ActionKind::EnterCommandLine, count);
+        case 'i': a = MakeCommand(ActionKind::InsertBefore, count); break;
+        case 'a': a = MakeCommand(ActionKind::InsertAfter, count); break;
+        case ':': a = MakeCommand(ActionKind::EnterCommandLine, count); break;
         // ...
         // x/X/~/J/p/P/u/Ctrl-r/v
-        case 'x': return MakeCommand(ActionKind::DeleteChar, count);
-        case 'X': return MakeCommand(ActionKind::DeleteCharBackward, count);
-        case 'J': return MakeCommand(ActionKind::JoinLines, count);
-        case '~': return MakeCommand(ActionKind::ToggleCase, count);
-        case 'o': return MakeCommand(ActionKind::InsertLineBelow, count);
-        case 'O': return MakeCommand(ActionKind::InsertLineAbove, count);
-        case 'I': return MakeCommand(ActionKind::InsertAtLineStart, count);
-        case 'A': return MakeCommand(ActionKind::InsertAtLineEnd, count);
+        case 'x': a = MakeCommand(ActionKind::DeleteChar, count); break;
+        case 'X': a = MakeCommand(ActionKind::DeleteCharBackward, count); break;
+        case 'J': a = MakeCommand(ActionKind::JoinLines, count); break;
+        case '~': a = MakeCommand(ActionKind::ToggleCase, count); break;
+        case 'o': a = MakeCommand(ActionKind::InsertLineBelow, count); break;
+        case 'O': a = MakeCommand(ActionKind::InsertLineAbove, count); break;
+        case 'I': a = MakeCommand(ActionKind::InsertAtLineStart, count); break;
+        case 'A': a = MakeCommand(ActionKind::InsertAtLineEnd, count); break;
         case 'p': {
-            auto a = MakeCommand(ActionKind::Put, count);
+            a = MakeCommand(ActionKind::Put, count);
             a.ch_ = 'p';
-            return a;
+            break;
         }
         case 'P': {
-            auto a = MakeCommand(ActionKind::Put, count);
+            a = MakeCommand(ActionKind::Put, count);
             a.ch_ = 'P';
-            return a;
+            break;
         }
 
-        case '/': return MakeCommand(ActionKind::SearchForward, count);
-        case '?': return MakeCommand(ActionKind::SearchBackward, count);
-        case 'n': return MakeCommand(ActionKind::SearchNext, count);
-        case 'N': return MakeCommand(ActionKind::SearchPrev, count);
+        case '/': a = MakeCommand(ActionKind::SearchForward, count); break;
+        case '?': a = MakeCommand(ActionKind::SearchBackward, count); break;
+        case 'n': a = MakeCommand(ActionKind::SearchNext, count); break;
+        case 'N': a = MakeCommand(ActionKind::SearchPrev, count); break;
         case 'D': {
-            auto a = MakeCommand(ActionKind::Delete, count);
+            a = MakeCommand(ActionKind::Delete, count);
             a.motion_ = Motion::LineEnd;
             a.linewise_ = false;
-            return a;
+            break;
         }
         case 'C': {
-            auto a = MakeCommand(ActionKind::Change, count);
+            a = MakeCommand(ActionKind::Change, count);
             a.motion_ = Motion::LineEnd;
             a.linewise_ = false;
-            return a;
+            break;
         }
         case 'Y': {
-            EditorAction a = MakeCommand(ActionKind::Yank, count);
+            a = MakeCommand(ActionKind::Yank, count);
             a.linewise_ = true;
             a.has_count_ = has_explicit_count_;
-            return a;
+            break;
         }
         default:
             ResetAll();
             return {};
     }
+    ResetAll();
+    return a;
 }
 EditorAction NormalModeParser::Feed(KeyEvent key) {
     // 1) ESC: 清空所有 pending
@@ -273,6 +276,7 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         EditorAction a;
         a.kind_ = ActionKind::SetMark;
         a.ch_ = ch;
+        ResetAll();
         return a;
     }
     if(prefix_ == Prefix::MarkJump) {
