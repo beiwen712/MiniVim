@@ -731,7 +731,13 @@ void Editor::ExecutePut(const EditorAction& action) {
     if(r.linewise_) {
         std::vector<std::string> lines;
         std::string cur;
-        for(char c : r.content_) {
+
+        std::string text = r.content_;
+        if(buffer_.GetLineCount() == 1 && buffer_.GetLineAt(0).empty()) {
+            text = (action.ch_ == 'p') ? ("\n" + text) : (text + "\n");
+        }
+//?
+        for(char c : text) {
             if(c == '\n') { lines.push_back(cur); cur.clear(); }
             else cur += c;
         }
