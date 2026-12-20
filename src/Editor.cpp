@@ -745,6 +745,7 @@ void Editor::ExecutePut(const EditorAction& action) {
         while(first_non_blank < first.size()
             && (first[first_non_blank] == ' ' || first[first_non_blank] == '\t'))
             ++first_non_blank;
+        if(first_non_blank >= first.size()) first_non_blank = 0;
         size_t last_copy_first_row = insert_row + (count - 1) * lines.size();
         window_.SetCursor(buffer_, {last_copy_first_row, first_non_blank}, false);
         return;
