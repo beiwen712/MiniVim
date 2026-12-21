@@ -706,6 +706,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
         hi = tr.end_;
     } else {
         Position end = ComputeMotionEnd(effective_action);
+        hi = end;
         reserved = (end.row_ < start.row_) || (end.row_ == start.row_ && end.column_ < start.column_);
         if(reserved) std::swap(lo, hi);
 
