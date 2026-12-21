@@ -889,7 +889,10 @@ void Editor::ExecuteJoinLines(const EditorAction& action) {
         }
         cursor_col = a.size();
         merged += b;
-
+        if(line_snapshot_) {
+            if(line_snapshot_->row_ == row + 1) line_snapshot_.reset();
+            else if(line_snapshot_->row_ > row + 1) line_snapshot_->row_ -= 1;
+        }
         buffer_.SetLine(row, merged);  
         window_.NotifyLineJoined(row, row_len, added_space, next_empty);
         buffer_.EraseLine(row + 1);
@@ -1007,7 +1010,10 @@ void Editor::EraseLineAt(std::size_t row) {
 
 void Editor::SplitLineAt(std::size_t row, std::size_t column) {
     window_.NotifyLineSplit(row, column);
-    if(line_snapshot_ && line_snapshot_->row_ == row) line_snapshot_.reset();
+    if(line_snapshot_) {
+        if(line_snapshot_->row_ == row) line_snapshot_.reset();
+        else if(line_snapshot_->row_ > row) line_snapshot_->row_ += 1;
+    }
     buffer_.SplitLine(row, column);
 }
 
@@ -1164,7 +1170,7 @@ std::vector<KeyEvent> Editor::StringToKeys(const std::string& s) {
 void Editor::ReplayMacro(char reg, std::size_t count) {
     auto it = registers_.find(reg);
     if(it == registers_.end() || it->second.content_.empty()) return;
-    const std::string text = it->second.content_;
+    const std::string text = it->second.content_ + (it->second.linewise_ ? "\r" : "");
     auto keys = StringToKeys(text);
     if(keys.empty()) return;
     if(count == 0) count = 1;
