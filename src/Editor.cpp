@@ -183,11 +183,11 @@ void Editor::ProcessKey(KeyEvent key) {
         return;
     }
 
-    if(recording_ && mode_ == Mode::Normal && key.code_ == KeyCode::Character && key.value_ == 'q' && !normal_parser_.IsPending()) {
+    if(recording_ && playback_depth_ == 0 && mode_ == Mode::Normal && key.code_ == KeyCode::Character && key.value_ == 'q' && !normal_parser_.IsPending()) {
         StopRecording();
         return;
     }
-    if(recording_) {
+    if(recording_ && playback_depth_ == 0) {
         RecordKey(key);
     }
     //2. 按当前模式分发给命令行或插入模式的处理函数
@@ -1161,7 +1161,7 @@ void Editor::ReplayMacro(char reg, std::size_t count) {
     auto keys = StringToKeys(text);
     if(keys.empty()) return;
     if(count == 0) count = 1;
-
+    ++playback_depth_;
     ++macro_depth_;
     for(size_t c = 0; c < count; ++c) {
         for(const auto& k : keys) {
@@ -1170,6 +1170,7 @@ void Editor::ReplayMacro(char reg, std::size_t count) {
         }
         if(!running_) break;
     }
+    --playback_depth_;
     --macro_depth_;
     if(macro_depth_ == 0) CommitEdit();
 }

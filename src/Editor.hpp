@@ -100,7 +100,7 @@ private:
     std::vector<UndoEntry> redo_stack_;
     std::optional<UndoEntry> pending_undo_;
     int macro_depth_ = 0;
-
+    int playback_depth_ = 0;
     void BeginEdit(Position restore_pos);
     void CommitEdit();
     void ExecuteUndo(std::size_t count);
