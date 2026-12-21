@@ -88,6 +88,12 @@ public:
     bool IsPending() const {
         return pending_op_.has_value() || prefix_ != Prefix::None;
     }
+    bool AwaitsOperand() const {
+        return pending_op_.has_value() || count_accum_ > 0
+            || prefix_ == Prefix::G || prefix_ == Prefix::Register
+            || prefix_ == Prefix::Replace || prefix_ == Prefix::Mark
+            || prefix_ == Prefix::MarkJump;
+    }
     void reset() { ResetAll(); }
 
 private:
