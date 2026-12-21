@@ -36,6 +36,7 @@ enum class Mode {
     Normal,
     Insert,
     CommandLine,
+    Visual,
 };
 
 //Basic中支持的四个移动方向,可以由hjkl等按键生成
@@ -66,6 +67,19 @@ enum class Motion {
     MatchingBracket,
 
     Mark,
+
+    // ==== 文本对象 ====
+    InnerWord,
+    AWord,
+    InnerWORD,
+    AWORD,
+    InnerSentence, ASentence,
+    InnerParagraph, AParagraph,
+    InnerParen, AParen,
+    InnerBracket, ABracket,
+    InnerBrace, ABrace,
+    InnerAngle, AAngle,
+    InnerQuote, AQuote,
 };
 
 } // namespace sjtu

@@ -113,6 +113,15 @@ private:
         std::size_t col_;
     };
     std::optional<LineSnapshot> line_snapshot_;
+
+    struct VisualState {
+        bool active_{false};
+        Position start_;
+    };
+    VisualState visual_;
+    void EnterVisual();
+    void LeaveVisual();
+    void ExecuteVisualOperator(const EditorAction& action);
     void MaybeSnapshotLine(std::size_t row, std::size_t col);
     void ExecuteUndoLine();
 
@@ -149,6 +158,9 @@ private:
     void ReplayMacro(char reg, std::size_t count);
     void ReplayLastMacro(std::size_t count);
     static std::vector<KeyEvent> StringToKeys(const std::string& s);
+
+    void HandleVisual(KeyEvent key);
+    void ExitVisual();
 };
 
 } // namespace sjtu

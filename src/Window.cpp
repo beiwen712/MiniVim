@@ -581,4 +581,134 @@ size_t Window::CursorRenderColumn(const Buffer& b) const{
         return BufferColumnToRenderColumn(line, line.size());
     return BufferColumnToCursorColumn(line, cursor_.column_);
 }
+// ==== 辅助：找到光标所在（或其后第一个）word/WORD 的 [词首，词尾] ====
+static void WordExtentAt(const Buffer& b, Position pos, bool big, size_t& ws, size_t& we) {
+    const auto& line = b.GetLineAt(pos.row_);
+    size_t sz = line.size();
+    if(sz == 0) { ws = we = pos.column_; return; }
+    if(pos.column_ >= sz) pos.column_ = sz - 1;
+    auto cls = big ? BigClassOf : ClassOf;
+    if(cls(line[pos.column_]) == CharClass::Space) {
+        // 找下一个
+        while(pos.column_ < sz && cls(line[pos.column_]) == CharClass::Space) ++pos.column_;
+        if(pos.column_ >= sz) {
+            pos.column_ = sz - 1;
+            while(pos.column_ > 0 && cls(line[pos.column_]) == CharClass::Space) --pos.column_;
+            if(cls(line[pos.column_]) == CharClass::Space) { ws = we = pos.column_; return; }
+        }
+    }
+    size_t s = pos.column_;
+    while(s > 0 && cls(line[s - 1]) == cls(line[s])) --s;
+    size_t e = pos.column_;
+    while(e + 1 < sz && cls(line[e + 1]) == cls(line[e])) ++e;
+    ws = s; we = e;
+}
+// ==== iw / aw / iW / aW ====
+Window::TextRange Window::WordObj(const Buffer& b, size_t count, bool big, bool inner) {
+    Position cur = cursor_;
+    const auto& line = b.GetLineAt(cur.row_);
+    size_t sz = line.size();
+    size_t ws, we;
+    WordExtentAt(b, cur, big, ws, we);
+
+    for(size_t i = 1; i < count; ++i) {
+        Position probe = NextWordStart(b, {cur.row_, we}, big);
+        if(probe.row_ != cur.row_ || probe.column_ <= we) break;
+        //不跨行
+        size_t nws, nwe;
+        WordExtentAt(b, probe, big, nws, nwe);
+        we = nwe;
+    }
+    if(!inner) {
+        size_t trail = we + 1;
+        while(trail < sz && (line[trail] == ' ' || line[trail] == '\t')) ++trail;
+        if(trail > we + 1) { we = trail - 1; }
+        else { while(ws > 0 && (line[ws - 1] == ' ' || line[ws - 1] == '\t')) --ws; }
+    }
+    return { {cur.row_, ws}, {cur.row_, we + 1} };
+}
+// ==== ib / ab / iB / aB / i[ / a[ ====
+Window::TextRange Window::BlockObj(const Buffer& b, size_t count, char open, char close, bool inner) {
+    for(size_t r = cursor_.row_; r < b.GetLineCount(); ++r) {
+        const auto& line = b.GetLineAt(r);
+        size_t c = (r == cursor_.row_) ? cursor_.column_ : 0;
+        while(c < line.size()) {
+            if(line[c] == open) {
+                size_t depth = 1, e = c + 1;
+                while(e < line.size()) {
+                    if(line[e] == open) ++depth;
+                    else if(line[e] == close) { --depth; if(depth == 0) break; }
+                    ++e;
+                }
+                if(e >= line.size()) return {cursor_, cursor_};
+                if(inner) return { {r, c + 1}, {r, e} };
+                return { {r, c}, {r, e + 1} };
+            }
+            ++c;
+        }
+    }
+    return {cursor_, cursor_};
+}
+Window::TextRange Window::ParaObj(const Buffer& b, size_t count, bool inner) {
+    auto blank = [&](size_t r)->bool {
+        if(r >= b.GetLineCount()) return true;
+        for(char c : b.GetLineAt(r)) 
+            if(c != ' ' && c != '\t') return false;
+        return true;
+    };
+    size_t row = cursor_.row_;
+    if(blank(row)) return { {row, 0}, {row, b.GetLineAt(row).size()} };
+
+    size_t first = row;
+    while(first > 0 && !blank(first - 1)) --first;
+    size_t last = row;
+    while(last + 1 < b.GetLineCount() && !blank(last + 1)) ++last;
+    for(size_t i = 1; i < count; ++i) {
+        size_t nr = last + 1;
+        while(nr < b.GetLineCount() && blank(nr)) ++nr;
+        if(nr >= b.GetLineCount()) break;
+        while(nr + 1 < b.GetLineCount() && !blank(nr + 1)) ++nr;
+        last = nr;
+    }
+    return { {first, 0}, {last, b.GetLineAt(last).size()} };
+}
+// ==== i" / a" ====
+Window::TextRange Window::QuoteObj(const Buffer& b, size_t count, bool inner) {
+    const auto& line = b.GetLineAt(cursor_.row_);
+    size_t col = cursor_.column_;
+
+    size_t before = std::string::npos, after = std::string::npos;
+    for(size_t c = 0; c < col; ++c) {
+        if(line[c] == '"') before = c;
+    }
+    for(size_t c = col + 1; c < line.size(); ++c) {
+        if(line[c] == '"' && after == std::string::npos) after = c;
+    }
+    if(before == std::string::npos || after == std::string::npos)
+        return {cursor_, cursor_};
+    if(inner) return { {cursor_.row_, before + 1}, {cursor_.row_, after} };
+    return { {cursor_.row_, before}, {cursor_.row_, after + 1} };
+}
+Window::TextRange Window::GetTextObjectRange(const Buffer& b, Motion m, size_t count) {
+    switch(m) {
+        case Motion::InnerWord:    return WordObj(b, count, false, true);
+        case Motion::AWord:        return WordObj(b, count, false, false);
+        case Motion::InnerWORD:    return WordObj(b, count, true,  true);
+        case Motion::AWORD:        return WordObj(b, count, true,  false);
+        case Motion::InnerParen:   return BlockObj(b, count, '(', ')', true);
+        case Motion::AParen:       return BlockObj(b, count, '(', ')', false);
+        case Motion::InnerBracket: return BlockObj(b, count, '[', ']', true);
+        case Motion::ABracket:     return BlockObj(b, count, '[', ']', false);
+        case Motion::InnerBrace:   return BlockObj(b, count, '{', '}', true);
+        case Motion::ABrace:       return BlockObj(b, count, '{', '}', false);
+        case Motion::InnerAngle:   return BlockObj(b, count, '<', '>', true);
+        case Motion::AAngle:       return BlockObj(b, count, '<', '>', false);
+        case Motion::InnerParagraph: return ParaObj(b, count, true);
+        case Motion::AParagraph:     return ParaObj(b, count, false);
+        case Motion::InnerQuote:   return QuoteObj(b, count, true);
+        case Motion::AQuote:       return QuoteObj(b, count, false);
+        default: return {cursor_, cursor_};
+    }
+}
+
 } // namespace sjtu

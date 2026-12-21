@@ -12,6 +12,32 @@ namespace sjtu {
 
 //匿名namespace,提供了只给当前文件使用的辅助函数
 namespace {
+bool is_textobject(Motion m) {
+    switch(m) {
+        case Motion::InnerWord:
+        case Motion::AWord:
+        case Motion::InnerWORD:
+        case Motion::AWORD:
+        case Motion::InnerSentence:
+        case Motion::ASentence:
+        case Motion::InnerParagraph:
+        case Motion::AParagraph:
+        case Motion::InnerParen: 
+        case Motion::AParen:
+        case Motion::InnerBracket: 
+        case Motion::ABracket:
+        case Motion::InnerBrace:
+        case Motion::ABrace:
+        case Motion::InnerAngle:
+        case Motion::AAngle:
+        case Motion::InnerQuote:
+        case Motion::AQuote:
+            return true;
+        default:
+            return false;
+    }
+}
+
 const size_t tabStop = 4;
 inline size_t NextScreenColumn(size_t column, char value) {
     //返回从column开始显示value后的位置:Tab跳到下一个制表位,普通字符占1列
@@ -198,6 +224,9 @@ void Editor::ProcessKey(KeyEvent key) {
         case Mode::CommandLine:
             HandleCommandLine(key);
             return;
+        case Mode::Visual:
+            HandleVisual(key);
+            return;
         case Mode::Normal:
         default:
             break;
@@ -215,16 +244,26 @@ void Editor::Execute(const EditorAction& action) {
     case ActionKind::None:
         return;
     case ActionKind::Move:
-        if(action.motion_.has_value()) {
-            if(*action.motion_ == Motion::Mark) {
-                auto pos = window_.GetMark(action.ch_);
-                if(pos.has_value() && pos->row_ < buffer_.GetLineCount()) {
-                    window_.SetCursor(buffer_, *pos, false);
-                }
-                return;
+        if(!action.motion_.has_value()) return;
+        if(*action.motion_ == Motion::Mark) {
+            auto pos = window_.GetMark(action.ch_);
+            if(pos.has_value() && pos->row_ < buffer_.GetLineCount()) {
+                window_.SetCursor(buffer_, *pos, false);
             }
-            window_.ApplyMotion(buffer_, *action.motion_, action.count_, action.has_count_);
+            return;
         }
+
+        if(visual_.active_ && is_textobject(*action.motion_)) {
+            auto tr = window_.GetTextObjectRange(buffer_, *action.motion_, action.count_);
+            if(tr.start_.row_ != tr.end_.row_ || tr.start_.column_ != tr.end_.column_) {
+                visual_.start_ = tr.start_;
+                Position last = tr.end_;
+                if(last.column_ > 0) --last.column_;
+                window_.SetCursor(buffer_, last, false);
+            } 
+            return;
+        }
+        window_.ApplyMotion(buffer_, *action.motion_, action.count_, action.has_count_);
         return;//交给Window吧
     case ActionKind::InsertBefore:
         // throw std::runtime_error("???");
@@ -255,6 +294,10 @@ void Editor::Execute(const EditorAction& action) {
     case ActionKind::Delete:
     case ActionKind::Change:
     case ActionKind::Yank:
+        if(visual_.active_) {
+            ExecuteVisualOperator(action);
+            return;
+        }
         ExecuteOperator(action);
         return;
     case ActionKind::DeleteChar:
@@ -266,7 +309,13 @@ void Editor::Execute(const EditorAction& action) {
     case ActionKind::JoinLines:
         ExecuteJoinLines(action); break;
     case ActionKind::ToggleCase:
-        ExecuteToggleCase(action); break;
+        if(visual_.active_) {
+            Position a1 = visual_.start_, b1 = window_.GetCursor();
+            BeginEdit(b1);
+            //?????
+            CommitEdit();
+            ExitVisual();
+        } else ExecuteToggleCase(action); break;
     case ActionKind::InsertLineBelow:
         ExecuteInsertLine(action, false); break;
     case ActionKind::InsertLineAbove:
@@ -325,6 +374,13 @@ void Editor::Execute(const EditorAction& action) {
         return;
     case ActionKind::UndoLine:
         ExecuteUndoLine();
+        return;
+    case ActionKind::EnterVisual:
+        if(mode_ == Mode::Visual) {
+            LeaveVisual();
+        } else {
+            EnterVisual();
+        }
         return;
     default:
         break;
@@ -640,33 +696,43 @@ void Editor::ExecuteOperator(const EditorAction& action) {
         return;
     }
     // ----- 2) charwise: dw / de / d$ / cw / yw ... -----
-    Position end = ComputeMotionEnd(effective_action);
+    Position lo = start, hi = start;
+    bool reserved = false;
 
-    bool reserved = (end.row_ < start.row_) || (end.row_ == start.row_ && end.column_ < start.column_);
-    Position lo = start, hi = end;
-    if(reserved) std::swap(lo, hi);
-
-    if(MotionIsInclusive(*effective_action.motion_)) {
-        const auto& line = buffer_.GetLineAt(hi.row_);
-        if(hi.column_ < line.size()) 
-            ++hi.column_;
-        else if(!line.empty() && hi.row_ + 1 < buffer_.GetLineCount()) {
-            ++hi.row_; hi.column_ = 0;
-        }
+    if(effective_action.motion_.has_value() && is_textobject(*effective_action.motion_)) {
+        Window::TextRange tr = window_.GetTextObjectRange(buffer_, *effective_action.motion_, effective_action.count_);
+        if(tr.start_.row_ == tr.end_.row_ && tr.start_.column_ == tr.end_.column_) return;
+        lo = tr.start_;
+        hi = tr.end_;
     } else {
-        const auto& line = buffer_.GetLineAt(hi.row_);
-        const bool non_empty_range = !(lo.row_ == hi.row_ && lo.column_ == hi.column_);
-        const bool is_forward_word = 
-            *effective_action.motion_ == Motion::WordForward ||
-            *effective_action.motion_ == Motion::BigWordForward;
-        if(hi.row_ == buffer_.GetLineCount() - 1 && !line.empty()) {
-            if(non_empty_range && hi.column_ == line.size() - 1) {
-                hi.column_ = line.size();
-            } else if(!non_empty_range && is_forward_word) {
-                hi.column_ = line.size();
+        Position end = ComputeMotionEnd(effective_action);
+        reserved = (end.row_ < start.row_) || (end.row_ == start.row_ && end.column_ < start.column_);
+        if(reserved) std::swap(lo, hi);
+
+        if(MotionIsInclusive(*effective_action.motion_)) {
+            const auto& line = buffer_.GetLineAt(hi.row_);
+            if(hi.column_ < line.size()) 
+                ++hi.column_;
+            else if(!line.empty() && hi.row_ + 1 < buffer_.GetLineCount()) {
+                ++hi.row_; hi.column_ = 0;
+            }
+        } else {
+            const auto& line = buffer_.GetLineAt(hi.row_);
+            const bool non_empty_range = !(lo.row_ == hi.row_ && lo.column_ == hi.column_);
+            const bool is_forward_word = 
+                *effective_action.motion_ == Motion::WordForward ||
+                *effective_action.motion_ == Motion::BigWordForward;
+            if(hi.row_ == buffer_.GetLineCount() - 1 && !line.empty()) {
+                if(non_empty_range && hi.column_ == line.size() - 1) {
+                    hi.column_ = line.size();
+                } else if(!non_empty_range && is_forward_word) {
+                    hi.column_ = line.size();
+                }
             }
         }
     }
+
+
     if(effective_action.kind_ == ActionKind::Delete && lo.row_ != hi.row_) {
         const auto& sl = buffer_.GetLineAt(lo.row_);
         const auto& el = buffer_.GetLineAt(hi.row_);
@@ -1276,6 +1342,74 @@ void Editor::ExecuteUndoLine() {
     CommitEdit();
 }
 
+void Editor::HandleVisual(KeyEvent key) {
+    if(key.code_ == KeyCode::Escape) {
+        LeaveVisual();
+        return;
+    }
+    message_.clear();
+    EditorAction action = normal_parser_.Feed(key);
+    Execute(action);
+}
+
+void Editor::EnterVisual() {
+    visual_.active_ = true;
+    visual_.start_ = window_.GetCursor();
+    mode_ = Mode::Visual;
+    normal_parser_.SetVisualMode(true);
+}
+
+void Editor::ExecuteVisualOperator(const EditorAction& action) {
+    Position start = visual_.start_;
+    Position end = window_.GetCursor();
+
+    Position lo = start, hi = end;
+    if(lo.row_ > hi.row_ || (lo.row_ == hi.row_ && lo.column_ > hi.column_))
+        std::swap(lo, hi);
+    ++hi.column_;
+    if(hi.column_ > buffer_.GetLineAt(hi.row_).size()) {
+        if(hi.row_ + 1 < buffer_.GetLineCount()) {
+            ++hi.row_;
+            hi.column_ = 0;
+        } else {
+            hi.column_ = buffer_.GetLineAt(hi.row_).size();
+        }
+    }
+    std::string text = buffer_.GetRange(lo.row_, lo.column_, hi.row_, hi.column_);
+    WriteRegister(action.reg_, text, false);
+    bool is_linewise = false;
+    if(action.kind_ == ActionKind::Yank) {
+        window_.SetCursor(buffer_, lo, false);
+        ExitVisual();
+        return;
+    }
+    BeginEdit(lo);
+    buffer_.EraseRange(lo.row_, lo.column_, hi.row_, hi.column_);
+    
+    ExitVisual();
+    if(action.kind_ == ActionKind::Change) {
+        window_.SetCursor(buffer_, lo, true);
+            //
+            // BeginEdit(window_.GetCursor());
+        EnterInsert(lo);
+        return;
+    }
+    if(action.kind_ == ActionKind::Delete) {
+        CommitEdit();
+        window_.SetCursor(buffer_, lo, false);
+    }
+}
+
+void Editor::ExitVisual() {
+    visual_.active_ = false;
+    mode_ = Mode::Normal;
+    normal_parser_.SetVisualMode(false);
+}
+
+void Editor::LeaveVisual() {
+    ExitVisual();
+    normal_parser_.reset();
+}
 
 } // namespace sjtu
 

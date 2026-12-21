@@ -35,6 +35,9 @@ public:
     void NotifyLineSplit(std::size_t row, std::size_t column);
     void NotifyLineJoined(std::size_t row, std::size_t row_len, bool added_space, bool next_empty);
 
+    struct TextRange { Position start_, end_; };
+    TextRange GetTextObjectRange(const Buffer &b, Motion m, size_t count);
+
 private:
     void MoveLeft(const Buffer& buffer, size_t count);
     void MoveRight(const Buffer& buffer, size_t count);
@@ -64,6 +67,11 @@ private:
     size_t desired_column_{0}; //上下移动时希望保持的显示列,经过短行时也保留这个目标
     bool caret_after_text = false;
     std::map<char, Position> marks_; //维护标记
+
+    TextRange WordObj(const Buffer& b, size_t count, bool big, bool inner);
+    TextRange BlockObj(const Buffer& b, size_t count, char open, char close, bool inner);
+    TextRange ParaObj(const Buffer& b, size_t count, bool inner);
+    TextRange QuoteObj(const Buffer& b, size_t count, bool inner);
 };
 
 } // namespace sjtu

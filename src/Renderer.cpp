@@ -62,6 +62,8 @@ std::string Renderer::Render(const Buffer& buffer, const Window& window, const R
         bottom = state.message_;
     } else if (state.mode_ == Mode::Insert) {
         bottom = "-- INSERT --";
+    } else if (state.mode_ == Mode::Visual) {
+        bottom = "-- VISUAL --";
     }
     bottom = ExpandForDisplay(bottom, 0, width);
     AppendClearedLine(frame, bottom, width, false);

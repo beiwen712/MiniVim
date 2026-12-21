@@ -94,6 +94,9 @@ public:
             || prefix_ == Prefix::Replace || prefix_ == Prefix::Mark
             || prefix_ == Prefix::MarkJump;
     }
+    void SetVisualMode(bool in) {
+        visual_active_ = in;
+    }
     void reset() { ResetAll(); }
 
 private:
@@ -112,6 +115,9 @@ private:
     bool has_pending_count_ = false;
     enum class Prefix {None, G, Register, Replace, Mark, MarkJump, Macro, MacroPlay } prefix_ = Prefix::None;
 
+    char textobject_prefix_ = 0;
+    char textobject_tag_ = 0;
+    bool visual_active_ = false;
     void ResetAll();
     size_t TakeCount();
     std::optional<Motion> TranslateMotion(char ch);

@@ -2,6 +2,21 @@
 #include <limits>
 namespace sjtu {
 namespace {
+    Motion TextObjectToMotion(char tag, char obj) {
+        bool inner = (tag == 'i');
+        switch(obj) {
+            case 'w': return inner ? Motion::InnerWord : Motion::AWord; 
+            case 'W': return inner ? Motion::InnerWORD : Motion::AWORD; 
+            case 's': return inner ? Motion::InnerSentence : Motion::ASentence; 
+            case 'p': return inner ? Motion::InnerParagraph : Motion::AParagraph; 
+            case 'b': case '(': case ')': return inner ? Motion::InnerParen : Motion::AParen;
+            case '[': case ']': return inner ? Motion::InnerBracket : Motion::ABracket;
+            case 'B': case '{': case '}': return inner ? Motion::InnerBrace : Motion::ABrace;
+            case '<': case '>': return inner ? Motion::InnerAngle : Motion:: AAngle;
+            case '"': case '\'': case '`': return Motion::AQuote;
+            default: return Motion::InnerWord;
+        }
+    }
     bool MotionIsLinewise(Motion m) {
         switch(m) {
             case Motion::Up:
@@ -269,6 +284,51 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         ResetAll();
         return {};
     }
+    if((ch == 'i' || ch == 'a') && (pending_op_.has_value() || visual_active_)) {
+        textobject_tag_ = (ch == 'i') ? 'i' : 'a';
+        return {};
+    }
+    if(textobject_tag_ != 0 && pending_op_.has_value()) {
+        char tag = textobject_tag_;
+        textobject_tag_ = 0;
+        Motion m = TextObjectToMotion(tag, ch);
+        bool had_count_ = has_explicit_count_;
+        size_t cnt = TakeCount();
+        EditorAction a;
+        a.kind_ = *pending_op_;
+        a.motion_ = m;
+        a.reg_ = pending_reg_;
+        a.count_ = pending_count_ * cnt;
+        a.has_count_ = has_pending_count_ || had_count_;
+        a.linewise_ = false;
+        ResetAll();
+        return a;
+    }
+    if(textobject_tag_ != 0 && visual_active_ && !pending_op_.has_value()) {
+        char tag = textobject_tag_;
+        textobject_tag_ = 0;
+        bool had_count = has_explicit_count_;
+        size_t count = TakeCount();
+        Motion m = TextObjectToMotion(tag, ch);
+        ResetAll();
+        EditorAction a;
+        a.kind_ = ActionKind::Move;
+        a.motion_ = m;
+        a.count_ = count;
+        a.has_count_ = had_count;
+        a.linewise_ = false;
+        return a;
+    }
+    if(ch == 'v') {
+        size_t count = TakeCount();
+        if(pending_op_.has_value()) {
+            ResetAll();
+            return {};
+        }
+        EditorAction a = MakeCommand(ActionKind::EnterVisual, 1);
+        ResetAll();
+        return a;
+    }
     // 数字积累，特判 0 
     if((ch >= '1' && ch <= '9') || ((ch == '0') && count_accum_ > 0)) {
         const size_t digit = static_cast<size_t>(ch - '0');
@@ -367,6 +427,21 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
     if(ch == '@') { prefix_ = Prefix::MacroPlay; return {};}
 
     // 6) 操作符
+    if(ch == 'd' || ch == 'c' || ch == 'y' || ch == '<' || ch == '>') {
+        if(visual_active_) {
+            ActionKind kind = (ch == 'd') ? ActionKind::Delete :
+                              (ch == 'c') ? ActionKind::Change : 
+                              (ch == 'y') ? ActionKind::Yank :
+                              (ch == '<') ? ActionKind::Indent : ActionKind::Outdent; 
+            size_t count = TakeCount();
+            EditorAction a;
+            a.kind_ = kind;
+            a.reg_ = pending_reg_;
+            a.count_ = count;
+            ResetAll();
+            return a;
+        }
+    }
     if(ch == 'd' || ch == 'c' || ch == 'y' || ch == '<' || ch == '>') {
         ActionKind op;
         switch(ch) {
