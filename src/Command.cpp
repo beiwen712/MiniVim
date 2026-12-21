@@ -185,6 +185,15 @@ EditorAction NormalModeParser::TranslateCommand(char ch) {
             a = MakeCommand(ActionKind::ReplayLastMacro, count);
             break;
         }
+        case 'u':
+            a = MakeCommand(ActionKind::Undo, count);
+            break;
+        case 'U':
+            a = MakeCommand(ActionKind::UndoLine, count);
+            break;
+        case '\x12':
+            a = MakeCommand(ActionKind::Redo, count);
+            break;
         default:
             ResetAll();
             return {};

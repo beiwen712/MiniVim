@@ -91,6 +91,30 @@ private:
     bool search_has_count{false};
     std::size_t search_count_{1};
   
+    // ==== Undo / Redo ====
+    struct UndoEntry {
+        std::vector<std::string> lines_;
+        Position cursor_;
+    };
+    std::vector<UndoEntry> undo_stack_;
+    std::vector<UndoEntry> redo_stack_;
+    std::optional<UndoEntry> pending_undo_;
+    int macro_depth_ = 0;
+
+    void BeginEdit(Position restore_pos);
+    void CommitEdit();
+    void ExecuteUndo(std::size_t count);
+    void ExecuteRedo(std::size_t count);
+
+    // ==== U 行快照 ====
+    struct LineSnapshot {
+        std::size_t row_;
+        std::string content_;
+        std::size_t col_;
+    };
+    std::optional<LineSnapshot> line_snapshot_;
+    void MaybeSnapshotLine(std::size_t row, std::size_t col);
+    void ExecuteUndoLine();
 
     void ExecuteSearch();
     void SearchJump(size_t count, bool forward);

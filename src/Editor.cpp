@@ -228,6 +228,7 @@ void Editor::Execute(const EditorAction& action) {
         return;//交给Window吧
     case ActionKind::InsertBefore:
         // throw std::runtime_error("???");
+        BeginEdit(window_.GetCursor());
         EnterInsert(window_.GetCursor(), action.count_);
         //进入InsertMode,Editor自己就有对应方法
         return;
@@ -237,6 +238,7 @@ void Editor::Execute(const EditorAction& action) {
         if(!line.empty()) {
             p.column_ += 1;
         }
+        BeginEdit(p);
         EnterInsert(p, action.count_);
         //从当前Char之后进入InsertMode
         //特判:如果Buffer表示当前Cursor所在的行是空的怎么办?
@@ -314,6 +316,15 @@ void Editor::Execute(const EditorAction& action) {
         return;
     case ActionKind::ReplayLastMacro:
         ReplayLastMacro(action.count_);
+        return;
+    case ActionKind::Undo:
+        ExecuteUndo(action.count_);
+        return;
+    case ActionKind::Redo:
+        ExecuteRedo(action.count_);
+        return;
+    case ActionKind::UndoLine:
+        ExecuteUndoLine();
         return;
     default:
         break;
@@ -407,6 +418,7 @@ void Editor::LeaveInsert() {
     Position p = window_.GetCursor();
     if(p.column_ > 0 ) p.column_ -= 1;
     window_.SetCursor(buffer_, p, false);
+    CommitEdit();
     // throw std::runtime_error("Not implemented.");
 }
 
@@ -551,7 +563,6 @@ bool Editor::SaveBuffer(const std::filesystem::path& path) {
 
 void Editor::ExecuteOperator(const EditorAction& action) {
     const Position start = window_.GetCursor();
-
     EditorAction effective_action = action; // cw -> ce
     if(effective_action.motion_.has_value() &&
         *effective_action.motion_ == Motion::LineEnd &&
@@ -601,6 +612,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
         }
 
         if(effective_action.kind_ == ActionKind::Change) {
+            BeginEdit({r1, 0});
             for(size_t r = r2; r > r1; --r) 
                 EraseLineAt(r);
             buffer_.SetLine(r1, "");
@@ -610,6 +622,8 @@ void Editor::ExecuteOperator(const EditorAction& action) {
         }
 
         if(effective_action.kind_ == ActionKind::Delete) {
+            Position restore = {r1, r1 == start.row_ ? start.column_ : 0};
+            BeginEdit(restore);
             for(size_t r = r2 + 1; r-- > r1; ) 
                 EraseLineAt(r);
             size_t now_row = std::min(r1, buffer_.GetLineCount() - 1);
@@ -618,6 +632,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
             while(col < nl.size() && (nl[col] == ' ' || nl[col] == '\t')) ++col;
             if(col >= nl.size()) col = 0;
             window_.SetCursor(buffer_, {now_row, col}, false);
+            CommitEdit();
             return;
         }
 
@@ -687,7 +702,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
     if(lo.row_ != hi.row_) {
         window_.NotifyLinesDeleted(lo.row_ + 1, hi.row_ - lo.row_);
     }
-
+    BeginEdit(lo);
     buffer_.EraseRange(lo.row_, lo.column_, hi.row_, hi.column_);
     if(effective_action.kind_ == ActionKind::Change) {
         window_.SetCursor(buffer_, lo, false);
@@ -700,6 +715,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
         } else {
             window_.SetCursor(buffer_, lo, false);
         }
+        CommitEdit();
     }
 }
 
@@ -744,7 +760,7 @@ void Editor::ExecutePut(const EditorAction& action) {
     if(!it->second.linewise_ && it->second.content_.empty()) return;
     const Register r = it -> second;
     Position p = window_.GetCursor();
-
+    BeginEdit(p);
     // 行插入
     if(r.linewise_) {
         std::vector<std::string> lines;
@@ -797,9 +813,12 @@ void Editor::ExecutePut(const EditorAction& action) {
     } else {
         window_.SetCursor(buffer_, {row, 0}, false);
     }
+    CommitEdit();
 }
 
 void Editor::ExecuteDeleteChar(const EditorAction& action, bool backward) {
+    Position orig = window_.GetCursor();
+    BeginEdit(orig);
     size_t count = action.count_;
     size_t row = window_.GetCursor().row_;
     size_t col = window_.GetCursor().column_;
@@ -835,9 +854,12 @@ void Editor::ExecuteDeleteChar(const EditorAction& action, bool backward) {
 
     WriteRegister(action.reg_, removed, false);
     window_.SetCursor(buffer_, {row, col}, false);
+    CommitEdit();
 }
 
 void Editor::ExecuteJoinLines(const EditorAction& action) {
+    Position p;
+    BeginEdit(p);
     size_t count = action.count_;
     size_t times = std::max<size_t>(2, count) - 1;
     size_t cursor_col = 0;
@@ -885,9 +907,12 @@ void Editor::ExecuteJoinLines(const EditorAction& action) {
         }
         window_.SetCursor(buffer_, {row, col}, false);
     }
+    CommitEdit();
 }
 
 void Editor::ExecuteToggleCase(const EditorAction& action) {
+    Position p = window_.GetCursor();
+    BeginEdit(p);
     size_t row = window_.GetCursor().row_;
     size_t col = window_.GetCursor().column_;
     size_t n = action.count_;
@@ -905,15 +930,18 @@ void Editor::ExecuteToggleCase(const EditorAction& action) {
     size_t target = col + n;
     if(!line.empty() && target >= line.size()) target = line.size() - 1;
     window_.SetCursor(buffer_, {row, target}, false);
+    CommitEdit();
 }
 
 void Editor::ExecuteInsertLine(const EditorAction& action, bool above) {
+    Position orig = window_.GetCursor();
     size_t row = window_.GetCursor().row_;
     size_t count = action.count_ > 0 ? action.count_ : 1;
     size_t insert_row = above ? row : row + 1;
 /*    for(size_t i = 0; i < count; ++i) {
         buffer_.InsertLine(insert_row + i, "");
     }*/
+    BeginEdit(orig);
     InsertLineAt(insert_row, "");
     EnterInsert({insert_row, 0}, count, above ? InsertState::Kind::LineAbove : InsertState::Kind::LineBelow);
 }
@@ -924,11 +952,13 @@ void Editor::ExecuteInsertAtLine(const EditorAction& action, bool at_end) {
     size_t count = action.count_ > 0 ? action.count_ : 1;
     if(at_end) {
         // A
+        BeginEdit({row, line.size()});
         EnterInsert({row, line.size()}, count);
     } else {
         // I : 第一个非空白
         size_t col = 0;
         while(col < line.size() && (line[col] == ' ' || line[col] == '\t')) ++col;
+        BeginEdit({row, col});
         EnterInsert({row, col}, count); 
     }
 }
@@ -976,6 +1006,7 @@ void Editor::SplitLineAt(std::size_t row, std::size_t column) {
 
 void Editor::ExecuteReplaceChar(const EditorAction& action) {
     const Position p = window_.GetCursor();
+    BeginEdit(p);
     const std::size_t row = p.row_;
     const std::size_t col = p.column_;
     const std::size_t count = action.count_;
@@ -993,6 +1024,7 @@ void Editor::ExecuteReplaceChar(const EditorAction& action) {
     }
     buffer_.SetLine(row, new_line);
     window_.SetCursor(buffer_, {row, col + count - 1}, false);
+    CommitEdit();
 }
 
 void Editor::ExecuteIndent(const EditorAction& action, bool right) {
@@ -1025,7 +1057,7 @@ void Editor::ExecuteIndent(const EditorAction& action, bool right) {
     } else {
         r2 = std::min(start.row_ + action.count_ - 1, buffer_.GetLineCount() - 1);
     }
-
+    BeginEdit({r1, 0});
     for(std::size_t r = r1; r <= r2; ++r) {
         const std::string& line = buffer_.GetLineAt(r);
         if(line.empty()) continue;
@@ -1048,6 +1080,7 @@ void Editor::ExecuteIndent(const EditorAction& action, bool right) {
         col = first_line.empty() ? 0 : first_line.size() - 1;
     }
     window_.SetCursor(buffer_, {r1, col}, false);
+    CommitEdit();
 }
 
 void Editor::RecordKey(KeyEvent key) {
@@ -1128,17 +1161,88 @@ void Editor::ReplayMacro(char reg, std::size_t count) {
     auto keys = StringToKeys(text);
     if(keys.empty()) return;
     if(count == 0) count = 1;
+
+    ++macro_depth_;
     for(size_t c = 0; c < count; ++c) {
         for(const auto& k : keys) {
             ProcessKey(k);
-            if(!running_) return;
+            if(!running_) break;
         }
+        if(!running_) break;
     }
+    --macro_depth_;
+    if(macro_depth_ == 0) CommitEdit();
 }
+// 写死我力
 void Editor::ReplayLastMacro(std::size_t count) {
     if(last_recording_reg_ == 0) return;
     ReplayMacro(last_recording_reg_, count); 
 }
+
+void Editor::BeginEdit(Position restore_pos) {
+    if(pending_undo_.has_value()) return;
+    MaybeSnapshotLine(restore_pos.row_, restore_pos.column_);
+    pending_undo_ = UndoEntry{buffer_.Snapshot(), restore_pos};
+}
+
+void Editor::CommitEdit() {
+    if(macro_depth_ > 0) return;
+    if(!pending_undo_.has_value()) return;
+    if(pending_undo_->lines_ != buffer_.Snapshot()) {
+        undo_stack_.push_back(std::move(*pending_undo_));
+        redo_stack_.clear();
+    }
+    pending_undo_.reset();
+}
+
+void Editor::MaybeSnapshotLine(std::size_t row, std::size_t col) {
+    if(row >= buffer_.GetLineCount()) return;
+    if(line_snapshot_.has_value() && line_snapshot_->row_ == row) return;
+    line_snapshot_ = LineSnapshot{row, buffer_.GetLineAt(row), col};
+}
+
+void Editor::ExecuteUndo(std::size_t count) {
+    if(count == 0) count = 1;
+    for(std::size_t c = 0; c < count; ++c) {
+        if(undo_stack_.empty()) break;
+        UndoEntry entry = std::move(undo_stack_.back());
+        undo_stack_.pop_back();
+        redo_stack_.push_back({buffer_.Snapshot(), entry.cursor_});
+        buffer_.Restore(std::move(entry.lines_));
+        window_.SetCursor(buffer_, entry.cursor_, false);
+    }
+}
+
+void Editor::ExecuteRedo(std::size_t count) {
+    if(count == 0) count = 1;
+    for(std::size_t i = 0; i < count; ++i) {
+        if(redo_stack_.empty()) break;
+        UndoEntry entry = std::move(redo_stack_.back());
+        redo_stack_.pop_back();
+        undo_stack_.push_back({buffer_.Snapshot(), entry.cursor_});
+        buffer_.Restore(std::move(entry.lines_));
+        window_.SetCursor(buffer_, entry.cursor_, false);
+    }
+}
+
+void Editor::ExecuteUndoLine() {
+    if(!line_snapshot_.has_value()) return;
+    std::size_t row = line_snapshot_->row_;
+    if(row >= buffer_.GetLineCount()) {
+        line_snapshot_.reset();
+        return;
+    }
+    std::string old_content = line_snapshot_->content_;
+    std::size_t old_col = line_snapshot_->col_;
+    std::string current = buffer_.GetLineAt(row);
+    std::size_t new_saved_col = (window_.GetCursor().row_ == row) ? window_.GetCursor().column_ : old_col;
+    BeginEdit({row, old_col});
+    line_snapshot_ = LineSnapshot{row, current, new_saved_col};
+    buffer_.SetLine(row, old_content);
+    window_.SetCursor(buffer_, {row, old_col}, false);
+    CommitEdit();
+}
+
 
 } // namespace sjtu
 
