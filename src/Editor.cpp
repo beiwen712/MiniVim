@@ -401,6 +401,7 @@ void Editor::EnterInsert(Position position, size_t count, InsertState::Kind kind
     mode_ = Mode::Insert;
     message_.clear();
     window_.SetCursor(buffer_, position, true);
+    line_snapshot_ = LineSnapshot{ position.row_, buffer_.GetLineAt(position.row_), position.column_ };
     // throw std::runtime_error("???");
     // throw std::runtime_error("Not implemented.");
 }
@@ -991,16 +992,22 @@ void Editor::SearchJump(size_t count, bool forward) {
 
 void Editor::InsertLineAt(std::size_t row, const std::string& content) {
     window_.NotifyLinesInserted(row, 1);
+    if(line_snapshot_ && line_snapshot_->row_ >= row) line_snapshot_->row_ += 1;
     buffer_.InsertLine(row, content);
 }
 
 void Editor::EraseLineAt(std::size_t row) {
     window_.NotifyLinesDeleted(row, 1);
+    if(line_snapshot_) {
+        if(line_snapshot_->row_ == row) line_snapshot_.reset();
+        else if(line_snapshot_->row_ > row) line_snapshot_->row_ -= 1;
+    }
     buffer_.EraseLine(row);
 }
 
 void Editor::SplitLineAt(std::size_t row, std::size_t column) {
     window_.NotifyLineSplit(row, column);
+    if(line_snapshot_ && line_snapshot_->row_ == row) line_snapshot_.reset();
     buffer_.SplitLine(row, column);
 }
 
