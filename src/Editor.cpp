@@ -183,7 +183,7 @@ void Editor::ProcessKey(KeyEvent key) {
         return;
     }
 
-    if(recording_ && playback_depth_ == 0 && mode_ == Mode::Normal && key.code_ == KeyCode::Character && key.value_ == 'q' && !normal_parser_.IsPending()) {
+    if(recording_ && playback_depth_ == 0 && mode_ == Mode::Normal && key.code_ == KeyCode::Character && key.value_ == 'q') {
         StopRecording();
         return;
     }
