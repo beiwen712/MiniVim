@@ -235,24 +235,6 @@ void Window::EnsureCursorVisible(const Buffer& buffer) {
     else if(cell < viewport_.left_ || cell >= viewport_.left_ + cols) {
         viewport_.left_ = (cell >= cols / 2) ? (cell - cols / 2) : 0;
     }
-
-/*    const std::string& line = buffer.GetLineAt(cursor_.row_);
-    size_t cursor_render_col = CursorRenderColumn(buffer);
-    size_t line_render_width = BufferColumnToRenderColumn(line, line.size());
-    const size_t extent = line_render_width + (caret_after_text ? 1 : 0);   
-    if(extent <= viewport_.columns_) {
-        viewport_.left_ = 0;
-    } else {   
-        if(cursor_render_col < viewport_.left_) {
-            viewport_.left_ = cursor_render_col;
-        } else if(cursor_render_col >= viewport_.left_ + viewport_.columns_) {
-            viewport_.left_ = cursor_render_col - viewport_.columns_ + 1;
-        }
-        size_t max_left = extent - viewport_.columns_;
-        if(viewport_.left_ > max_left) {
-            viewport_.left_ = max_left;
-        }
-    } */
 }
 
 const Position& Window::GetCursor() const {

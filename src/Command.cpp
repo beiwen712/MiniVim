@@ -285,7 +285,7 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
     
 
     if(prefix_ == Prefix::Register) {
-        pending_reg_ = ch;
+        pending_reg_ = (ch >= 'a' && ch <= 'z') ? ch : 0;
         prefix_ = Prefix::None;
         return {};
     }
