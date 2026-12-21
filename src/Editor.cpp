@@ -1169,8 +1169,9 @@ std::vector<KeyEvent> Editor::StringToKeys(const std::string& s) {
 
 void Editor::ReplayMacro(char reg, std::size_t count) {
     auto it = registers_.find(reg);
-    if(it == registers_.end() || it->second.content_.empty()) return;
+    if(it == registers_.end()) return;
     const std::string text = it->second.content_ + (it->second.linewise_ ? "\r" : "");
+    if(text.empty()) return;
     auto keys = StringToKeys(text);
     if(keys.empty()) return;
     if(count == 0) count = 1;
