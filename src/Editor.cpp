@@ -1203,27 +1203,33 @@ void Editor::MaybeSnapshotLine(std::size_t row, std::size_t col) {
 }
 
 void Editor::ExecuteUndo(std::size_t count) {
+    bool did_change = false;
     if(count == 0) count = 1;
     for(std::size_t c = 0; c < count; ++c) {
         if(undo_stack_.empty()) break;
+        did_change = true;
         UndoEntry entry = std::move(undo_stack_.back());
         undo_stack_.pop_back();
         redo_stack_.push_back({buffer_.Snapshot(), entry.cursor_});
         buffer_.Restore(std::move(entry.lines_));
         window_.SetCursor(buffer_, entry.cursor_, false);
     }
+    if(!did_change) window_.SetCursor(buffer_, window_.GetCursor(), false);
 }
 
 void Editor::ExecuteRedo(std::size_t count) {
     if(count == 0) count = 1;
+    bool did_change = false;
     for(std::size_t i = 0; i < count; ++i) {
         if(redo_stack_.empty()) break;
+        did_change = true;
         UndoEntry entry = std::move(redo_stack_.back());
         redo_stack_.pop_back();
         undo_stack_.push_back({buffer_.Snapshot(), entry.cursor_});
         buffer_.Restore(std::move(entry.lines_));
         window_.SetCursor(buffer_, entry.cursor_, false);
     }
+    if(!did_change) window_.SetCursor(buffer_, window_.GetCursor(), false);
 }
 
 void Editor::ExecuteUndoLine() {
