@@ -1181,9 +1181,10 @@ void Editor::ReplayLastMacro(std::size_t count) {
 }
 
 void Editor::BeginEdit(Position restore_pos) {
-    if(pending_undo_.has_value()) return;
+    
     Position cur = window_.GetCursor();
     MaybeSnapshotLine(cur.row_, cur.column_);
+    if(pending_undo_.has_value()) return;
     pending_undo_ = UndoEntry{buffer_.Snapshot(), restore_pos};
 }
 
@@ -1204,6 +1205,7 @@ void Editor::MaybeSnapshotLine(std::size_t row, std::size_t col) {
 }
 
 void Editor::ExecuteUndo(std::size_t count) {
+    pending_undo_.reset();
     bool did_change = false;
     if(count == 0) count = 1;
     for(std::size_t c = 0; c < count; ++c) {
@@ -1219,6 +1221,7 @@ void Editor::ExecuteUndo(std::size_t count) {
 }
 
 void Editor::ExecuteRedo(std::size_t count) {
+    pending_undo_.reset();
     if(count == 0) count = 1;
     bool did_change = false;
     for(std::size_t i = 0; i < count; ++i) {
