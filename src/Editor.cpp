@@ -1181,7 +1181,8 @@ void Editor::ReplayLastMacro(std::size_t count) {
 
 void Editor::BeginEdit(Position restore_pos) {
     if(pending_undo_.has_value()) return;
-    MaybeSnapshotLine(restore_pos.row_, restore_pos.column_);
+    Position cur = window_.GetCursor();
+    MaybeSnapshotLine(cur.row_, cur.column_);
     pending_undo_ = UndoEntry{buffer_.Snapshot(), restore_pos};
 }
 
