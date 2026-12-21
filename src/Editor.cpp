@@ -817,8 +817,6 @@ void Editor::ExecutePut(const EditorAction& action) {
 }
 
 void Editor::ExecuteDeleteChar(const EditorAction& action, bool backward) {
-    Position orig = window_.GetCursor();
-    BeginEdit(orig);
     size_t count = action.count_;
     size_t row = window_.GetCursor().row_;
     size_t col = window_.GetCursor().column_;
@@ -830,6 +828,7 @@ void Editor::ExecuteDeleteChar(const EditorAction& action, bool backward) {
             return;
         }
         size_t actual = std::min(count, col);
+        BeginEdit({row, col - actual});
         for(size_t i = 0; i < actual; ++i) {
             removed = buffer_.GetLineAt(row)[col - 1 - i] + removed;
             buffer_.EraseCharacter(row, col - 1 - i);
@@ -843,6 +842,7 @@ void Editor::ExecuteDeleteChar(const EditorAction& action, bool backward) {
             return;
         }
         size_t actual = std::min(count, line_size - col);
+        BeginEdit({row, col});
         for(size_t i = 0; i < actual; ++i) {
             removed += buffer_.GetLineAt(row)[col];
             buffer_.EraseCharacter(row, col);
@@ -859,7 +859,6 @@ void Editor::ExecuteDeleteChar(const EditorAction& action, bool backward) {
 
 void Editor::ExecuteJoinLines(const EditorAction& action) {
     Position p;
-    BeginEdit(p);
     size_t count = action.count_;
     size_t times = std::max<size_t>(2, count) - 1;
     size_t cursor_col = 0;
@@ -868,6 +867,7 @@ void Editor::ExecuteJoinLines(const EditorAction& action) {
     for(size_t i = 0; i < times; ++i) {
         size_t row = window_.GetCursor().row_;
         if(row + 1 >= buffer_.GetLineCount()) break;
+        if(!did_join) BeginEdit(p);
         did_join = true;
         const bool next_empty = buffer_.GetLineAt(row + 1).empty();
         const std::string& a = buffer_.GetLineAt(row);
@@ -1226,17 +1226,25 @@ void Editor::ExecuteRedo(std::size_t count) {
 }
 
 void Editor::ExecuteUndoLine() {
-    if(!line_snapshot_.has_value()) return;
+    if(!line_snapshot_.has_value()) {
+        window_.SetCursor(buffer_, window_.GetCursor(), false);
+        return;
+    }
     std::size_t row = line_snapshot_->row_;
     if(row >= buffer_.GetLineCount()) {
         line_snapshot_.reset();
+        window_.SetCursor(buffer_, window_.GetCursor(), false);
         return;
     }
     std::string old_content = line_snapshot_->content_;
     std::size_t old_col = line_snapshot_->col_;
     std::string current = buffer_.GetLineAt(row);
+    Position before = window_.GetCursor();
     std::size_t new_saved_col = (window_.GetCursor().row_ == row) ? window_.GetCursor().column_ : old_col;
-    BeginEdit({row, old_col});
+    
+    if(!pending_undo_.has_value()) {
+        pending_undo_ = UndoEntry{buffer_.Snapshot(), before};
+    }
     line_snapshot_ = LineSnapshot{row, current, new_saved_col};
     buffer_.SetLine(row, old_content);
     window_.SetCursor(buffer_, {row, old_col}, false);
