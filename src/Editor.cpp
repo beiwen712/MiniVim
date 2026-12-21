@@ -747,7 +747,7 @@ bool Editor::MotionIsInclusive(Motion m) const {
 void Editor::WriteRegister(char reg, std::string content, bool linewise) {
     char key = (reg == 0) ? '"' : reg;
     registers_[key] = Register{std::move(content), linewise}; 
-    if(key != '"') registers_['"'] = registers_[key];
+    // if(key != '"') registers_['"'] = registers_[key];
 }
 
 void Editor::ExecutePut(const EditorAction& action) {
