@@ -858,7 +858,7 @@ void Editor::ExecuteDeleteChar(const EditorAction& action, bool backward) {
 }
 
 void Editor::ExecuteJoinLines(const EditorAction& action) {
-    Position p;
+    Position p = window_.GetCursor();
     size_t count = action.count_;
     size_t times = std::max<size_t>(2, count) - 1;
     size_t cursor_col = 0;
@@ -1244,7 +1244,7 @@ void Editor::ExecuteUndoLine() {
     
     if(!pending_undo_.has_value()) {
         pending_undo_ = UndoEntry{buffer_.Snapshot(), before};
-    }
+    }   
     line_snapshot_ = LineSnapshot{row, current, new_saved_col};
     buffer_.SetLine(row, old_content);
     window_.SetCursor(buffer_, {row, old_col}, false);
