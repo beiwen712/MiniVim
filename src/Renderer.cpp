@@ -40,8 +40,10 @@ std::string CursorSequence(std::size_t row, std::size_t column) {
     return "\x1b[" + std::to_string(row) + ';' + std::to_string(column) + 'H';
 }
 
-}
+}   
 
+#define ANSI_HL_ON "\x1b[30;47m"
+#define ANSI_HL_OFF "\x1b[39;49m"
 std::string Renderer::Render(const Buffer& buffer, const Window& window, const RenderState& state) const {
     //1. 隐藏光标并回到屏幕左上角,开始拼接新的一帧(一帧就是一个长string)
     //2. 按视口逐行取Buffer内容,展开Tab后再横向截取;超出文件的行显示~
@@ -89,7 +91,7 @@ std::string Renderer::Render(const Buffer& buffer, const Window& window, const R
                     }   
                 } 
                 if(lo < hi) {
-                    if(selected && !in_hl) { content += "\x1b[30;47m"; in_hl = true; }
+                    if(selected && !in_hl) { content += ANSI_HL_ON; in_hl = true; }
                     else if(!selected && in_hl) { content += "\x1b[0m"; in_hl = false; }
                     if(ch == '\t') {
                         // assert(0);
@@ -102,6 +104,12 @@ std::string Renderer::Render(const Buffer& buffer, const Window& window, const R
                 if(cur_column >= viewport.left_ + width) break;
             }
             if(in_hl) content += "\x1b[0m";
+            if(state.visual_active_ && !state.visual_line_mode_) {
+                bool eol_sel = (buffer_now >= sel_lo.row_ && buffer_now < sel_hi.row_)
+                            || (buffer_now == sel_hi.row_ && sel_hi.column_ >= line.size());
+                if(eol_sel && cur_column >= viewport.left_ && (cur_column - viewport.left_) < width)
+                    content += ANSI_HL_ON " " ANSI_HL_OFF;
+            }
             // content = ExpandForDisplay(buffer.GetLineAt(buffer_now), viewport.left_, width);
         } else {
             content = "~";
