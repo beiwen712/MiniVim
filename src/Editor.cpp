@@ -311,11 +311,50 @@ void Editor::Execute(const EditorAction& action) {
         ExecuteJoinLines(action); break;
     case ActionKind::ToggleCase:
         if(visual_.active_) {
-            Position a1 = visual_.start_, b1 = window_.GetCursor();
-            BeginEdit(b1);
-            //?????
+            Position start = visual_.start_;
+            Position end = window_.GetCursor();
+            Position lo = start, hi = end;
+            if(lo.row_ > hi.row_ || (lo.row_ == hi.row_ && lo.column_ > hi.column_))
+                std::swap(lo, hi);
+            ++hi.column_;
+            if(hi.column_ > buffer_.GetLineAt(hi.row_).size()) {
+                if(hi.row_ + 1 < buffer_.GetLineCount()) {
+                    ++hi.row_;
+                    hi.column_ = 0;
+                } else {
+                    hi.column_ = buffer_.GetLineAt(hi.row_).size();
+                }
+            }
+            auto toggle_char = [](char& ch) {
+                unsigned char uc = static_cast<unsigned char>(ch);
+                if(std::islower(uc)) ch = static_cast<char>(std::toupper(uc));
+                else if(std::isupper(uc)) ch = static_cast<char>(std::tolower(uc));
+            };
+            BeginEdit(lo);
+            if(lo.row_ == hi.row_) {
+                std::string line = buffer_.GetLineAt(lo.row_);
+                for(std::size_t c = lo.column_; c < hi.column_; ++c)
+                    toggle_char(line[c]);
+                buffer_.SetLine(lo.row_, line);
+            } else {
+                std::string first = buffer_.GetLineAt(lo.row_);
+                for(std::size_t c = lo.column_; c < first.size(); ++c)  
+                    toggle_char(first[c]);
+                buffer_.SetLine(lo.row_, first);
+                for(std::size_t r = lo.row_ + 1; r < hi.row_; ++r) {
+                    std::string mid = buffer_.GetLineAt(r);
+                    for(char&ch : mid) toggle_char(ch);
+                    buffer_.SetLine(r, mid);
+                }
+                std::string last = buffer_.GetLineAt(hi.row_);
+                for(std::size_t c = 0; c < hi.column_; ++c)
+                    toggle_char(last[c]);
+                buffer_.SetLine(hi.row_, last);
+            }
+            window_.SetCursor(buffer_, lo, false);
             CommitEdit();
             ExitVisual();
+            return;
         } else ExecuteToggleCase(action); break;
     case ActionKind::InsertLineBelow:
         ExecuteInsertLine(action, false); break;
@@ -1403,6 +1442,7 @@ void Editor::EnterVisual() {
     visual_.active_ = true;
     visual_.start_ = window_.GetCursor();
     mode_ = Mode::Visual;
+    normal_parser_.reset();
     normal_parser_.SetVisualMode(true);
 }
 
