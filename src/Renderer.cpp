@@ -89,7 +89,7 @@ std::string Renderer::Render(const Buffer& buffer, const Window& window, const R
                     }   
                 } 
                 if(lo < hi) {
-                    if(selected && !in_hl) { content += "\x1b[30;47m"; in_hl = true; }
+                    if(selected && !in_hl) { content += "\x1b[37;40m"; in_hl = true; }
                     else if(!selected && in_hl) { content += "\x1b[0m"; in_hl = false; }
                     if(ch == '\t') {
                         // assert(0);
