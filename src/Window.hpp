@@ -72,6 +72,7 @@ private:
     TextRange BlockObj(const Buffer& b, size_t count, char open, char close, bool inner);
     TextRange ParaObj(const Buffer& b, size_t count, bool inner);
     TextRange QuoteObj(const Buffer& b, size_t count, bool inner);
+    static size_t RunEnd(const std::string& ln, size_t p, bool big);
 };
 
 } // namespace sjtu

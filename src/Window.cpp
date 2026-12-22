@@ -590,12 +590,16 @@ static void WordExtentAt(const Buffer& b, Position pos, bool big, size_t& ws, si
     auto cls = big ? BigClassOf : ClassOf;
     if(cls(line[pos.column_]) == CharClass::Space) {
         // 找下一个
-        while(pos.column_ < sz && cls(line[pos.column_]) == CharClass::Space) ++pos.column_;
+    /*    while(pos.column_ < sz && cls(line[pos.column_]) == CharClass::Space) ++pos.column_;
         if(pos.column_ >= sz) {
             pos.column_ = sz - 1;
             while(pos.column_ > 0 && cls(line[pos.column_]) == CharClass::Space) --pos.column_;
             if(cls(line[pos.column_]) == CharClass::Space) { ws = we = pos.column_; return; }
-        }
+        }*/
+        size_t s2 = pos.column_, e2 = pos.column_;
+        while(s2 > 0 && cls(line[s2 - 1]) == CharClass::Space) --s2;
+        while(e2 + 1 < sz && cls(line[e2 + 1]) == CharClass::Space) ++e2;
+        ws = s2; we = e2; return;
     }
     size_t s = pos.column_;
     while(s > 0 && cls(line[s - 1]) == cls(line[s])) --s;
@@ -610,15 +614,23 @@ Window::TextRange Window::WordObj(const Buffer& b, size_t count, bool big, bool 
     size_t sz = line.size();
     size_t ws, we;
     WordExtentAt(b, cur, big, ws, we);
-
+    bool ok = true;
     for(size_t i = 1; i < count; ++i) {
-        Position probe = NextWordStart(b, {cur.row_, we}, big);
+        size_t p = we + 1;
+        if(p >= sz) { ok = false; break; }
+        if(inner) { we = RunEnd(line, p, big); continue; }
+        size_t e = p;
+        while(e < sz && (line[e] == ' ' || line[e] == '\t')) ++e;
+        if(e >= sz) { ok = false; break; }
+        we = RunEnd(line, e, big);
+    /*    Position probe = NextWordStart(b, {cur.row_, we}, big);
         if(probe.row_ != cur.row_ || probe.column_ <= we) break;
         //不跨行
         size_t nws, nwe;
         WordExtentAt(b, probe, big, nws, nwe);
-        we = nwe;
+        we = nwe; */
     }
+    if(!ok) return { cur, cur };
     if(!inner) {
         size_t trail = we + 1;
         while(trail < sz && (line[trail] == ' ' || line[trail] == '\t')) ++trail;
@@ -711,4 +723,10 @@ Window::TextRange Window::GetTextObjectRange(const Buffer& b, Motion m, size_t c
     }
 }
 
+size_t Window::RunEnd(const std::string& ln, size_t p, bool big) {
+    auto cls = big ? BigClassOf : ClassOf;
+    size_t e = p;
+    while(e + 1 < ln.size() && cls(ln[e + 1]) == cls(ln[p])) ++e;
+    return e;
+}
 } // namespace sjtu
