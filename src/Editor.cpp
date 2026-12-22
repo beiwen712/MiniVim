@@ -1484,10 +1484,33 @@ void Editor::EnterVisual(bool line_mode, size_t count) {
 void Editor::ExecuteVisualOperator(const EditorAction& action) {
     Position start = visual_.start_;
     Position end = window_.GetCursor();
-
     Position lo = start, hi = end;
     if(lo.row_ > hi.row_ || (lo.row_ == hi.row_ && lo.column_ > hi.column_))
         std::swap(lo, hi);
+    bool line_mode = visual_.line_mode_;
+    if(line_mode) {
+        std::string text = buffer_.GetLines(lo.row_, hi.row_);
+        WriteRegister(action.reg_, text, true);
+        if(action.kind_ == ActionKind::Yank) {
+            window_.SetCursor(buffer_, {lo.row_, 0}, false);
+            ExitVisual();
+            return;
+        }
+        BeginEdit({lo.row_, 0});
+        for(size_t r = hi.row_ + 1; r-- > lo.row_; ) EraseLineAt(r);
+        size_t nr = std::min(lo.row_, buffer_.GetLineCount() - 1);
+        if(action.kind_ == ActionKind::Change) {
+            buffer_.SetLine(nr, "");
+            window_.SetCursor(buffer_, {nr, 0}, true);
+            ExitVisual();
+            EnterInsert({nr, 0});
+            return;
+        }
+        CommitEdit();
+        window_.SetCursor(buffer_, {nr, 0}, false);
+        ExitVisual();
+        return;
+    }
     ++hi.column_;
     if(hi.column_ > buffer_.GetLineAt(hi.row_).size()) {
         if(hi.row_ + 1 < buffer_.GetLineCount()) {
@@ -1506,19 +1529,16 @@ void Editor::ExecuteVisualOperator(const EditorAction& action) {
         return;
     }
     BeginEdit(lo);
+    if(lo.row_ != hi.row_) window_.NotifyLinesDeleted(lo.row_ + 1, hi.row_ - lo.row_);
     buffer_.EraseRange(lo.row_, lo.column_, hi.row_, hi.column_);
-    
+    window_.SetCursor(buffer_, lo, true);
     ExitVisual();
     if(action.kind_ == ActionKind::Change) {
-        window_.SetCursor(buffer_, lo, true);
-            //
-            // BeginEdit(window_.GetCursor());
         EnterInsert(lo);
         return;
     }
     if(action.kind_ == ActionKind::Delete) {
         CommitEdit();
-        window_.SetCursor(buffer_, lo, false);
     }
 }
 
