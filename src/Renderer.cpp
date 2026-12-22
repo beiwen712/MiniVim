@@ -41,8 +41,7 @@ std::string CursorSequence(std::size_t row, std::size_t column) {
 }
 
 }   
-
-#define ANSI_HL_ON "\x1b[30;47m"
+#define ANSI_HL_ON  "\x1b[38;2;0;0;0;48;2;240;240;240m"
 #define ANSI_HL_OFF "\x1b[39;49m"
 std::string Renderer::Render(const Buffer& buffer, const Window& window, const RenderState& state) const {
     //1. 隐藏光标并回到屏幕左上角,开始拼接新的一帧(一帧就是一个长string)

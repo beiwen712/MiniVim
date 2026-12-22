@@ -1,0 +1,14 @@
+%ff0f0f0%b000000abcdef                                                                          
+0;1
+%ff0f0f0%b000000a%f000000%bf0f0f0b%ff0f0f0%b000000cdef                                                                          
+0;1
+%ff0f0f0%b000000a%f000000%bf0f0f0bcd%ff0f0f0%b000000ef                                                                          
+0;3
+%ff0f0f0%b000000abcdef                                                                          
+0;3
+%ff0f0f0%b000000abc%f000000%bf0f0f0d%ff0f0f0%b000000ef                                                                          
+0;3
+%ff0f0f0%b000000ab%f000000%bf0f0f0cd%ff0f0f0%b000000ef                                                                          
+0;2
+%ff0f0f0%b000000abcdef                                                                          
+0;2
