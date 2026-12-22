@@ -1474,28 +1474,21 @@ bool Editor::WriteFileKeepName(const std::filesystem::path& path) {
 }
 
 void Editor::ReloadBuffer(const std::filesystem::path& path) {
-    std::vector<std::string> lines;
-
     std::error_code ec;
     bool exists = std::filesystem::exists(path, ec);
-    if(exists) {
-        std::ifstream    in(path);
-        if(!in) {
-            message_ = "E484: Can't open file " + path.string();
-            return;
+    try{
+        if(exists) {
+            Buffer reloaded(path);
+            buffer_.Restore(reloaded.Snapshot());
+        } else {
+            buffer_.Restore({""});
         }
-        std::string line;
-        while(std::getline(in, line)) {
-            lines.push_back(line);
-        }
-        if(line.empty()) lines.push_back("");
-    } else {
-        lines.push_back("");
+        buffer_.SetPath(path);
+        buffer_.SetModified(false);
+    } catch (const std::exception& e) {
+        message_ = e.what();
+        return;
     }
-    
-    buffer_.Restore(std::move(lines));
-    buffer_.SetPath(path);
-    buffer_.SetModified(false);
     window_.SetCursor(buffer_, {0, 0}, false);
 }
 } // namespace sjtu
