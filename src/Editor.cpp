@@ -570,23 +570,63 @@ void Editor::ExecuteCommandLine() {
         name = cmd.substr(0, sep);
         arg = Trim(cmd.substr(sep + 1));
     }
-    //3. 在Basic部分中你会发现最后命令就一个命令名,直接根据要求的命令名执行
-    //4. 无法识别的命令写入message_,供下一次刷新显示
-    
-    if(name == "w") { 
-        SaveBuffer(arg.empty() ? std::filesystem::path{} : 
-                                 std::filesystem::path{arg});
-    } else if(name == "q!" || name == "quit!") {
-        running_ = false;
-    } else if(name == "wq") {
-        if(SaveBuffer(arg.empty() ? std::filesystem::path{} : 
-                                    std::filesystem::path{arg})) {
-                                        running_ = false;
-                                    }
-    } else {
-        message_ = "Not an editor command: " + name;
+    // ! 后缀处理
+    bool force = false;
+    if(!name.empty() && name.back() == '!') {
+        force = true;
+        name.pop_back();
     }
-    // throw std::runtime_error("Not implemented.");
+
+    if(name.empty()) {
+        message_ = "Not an editor command";
+        return;
+    }
+
+    if(name == "wq") {
+        if(arg.empty()) {
+            if(!SaveBuffer({})) return;
+        } else {
+            if(!WriteFileKeepName(arg)) return;
+        }
+        running_ = false;
+        return;
+    }
+    // write
+    if(IsPrefixOf(name, "write")) {
+        if(arg.empty()) {
+            if(!SaveBuffer({})) return;
+        } else {
+            WriteFileKeepName(arg);
+        }
+        return;
+    }
+    // quit
+    if(IsPrefixOf(name, "quit")) {
+        if(!force && buffer_.IsModified()) {
+            message_ = "E37: No write since last change (add ! to override)";
+            return;
+        }
+        running_ = false;
+        return;
+    }
+    //edit
+    if(IsPrefixOf(name, "edit")) {
+        if(!force && buffer_.IsModified()) {
+            message_ = "E37: No write since last change (add ! to override)";
+            return;
+        }
+        if(arg.empty()) {
+            if(buffer_.GetPath().empty()) {
+                message_ = "E32: No file name";
+                return;
+            }
+            ReloadBuffer(buffer_.GetPath());
+        } else {
+            ReloadBuffer(arg);
+        }
+        return;
+    }
+    message_ = "Not an editor command: " + name;    
 }
 
 void Editor::LeaveCommandLine() {
@@ -1412,5 +1452,37 @@ void Editor::LeaveVisual() {
     normal_parser_.reset();
 }
 
+bool Editor::IsPrefixOf(const std::string& name, const std::string& full) {
+    if(name.empty() || name.size() > full.size()) return false;
+    return full.compare(0, name.size(), name) == 0;
+}
+
+bool Editor::WriteFileKeepName(const std::filesystem::path& path) {
+    std::filesystem::path old_path = buffer_.GetPath();
+    bool had_path = !old_path.empty();
+    try {
+        buffer_.SaveAs(path);
+    } catch(const std::exception& e) {
+        message_ = e.what();
+        return false;
+    }
+
+    buffer_.SetPath(had_path ? old_path : path);
+    message_ = "\"" + path.string() + "\" " + std::to_string(buffer_.GetLineCount()) + "L written";
+    return true;  
+}
+
+void Editor::ReloadBuffer(const std::filesystem::path& path) {
+    try { 
+        Buffer reloaded(path);
+        buffer_.Restore(reloaded.Snapshot());
+        buffer_.SetPath(path);
+        buffer_.SetModified(false);
+    } catch(const std::exception& e) {
+        message_ = e.what();
+        return;
+    }
+    window_.SetCursor(buffer_, {0, 0}, false);
+}
 } // namespace sjtu
 

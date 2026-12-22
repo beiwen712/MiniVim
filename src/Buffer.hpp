@@ -43,7 +43,11 @@ public:
 
     // undo 快照
     std::vector<std::string> Snapshot() const;
-    void Restore(std::vector<std::string> lines);              
+    void Restore(std::vector<std::string> lines);     
+    
+    const std::filesystem::path& GetPath() const { return path_; }
+    void SetPath(const std::filesystem::path& path) { path_ = path; } 
+    void SetModified(bool value) { modified = value; } 
 
 private:
     void WriteTo(const std::filesystem::path& path) const;

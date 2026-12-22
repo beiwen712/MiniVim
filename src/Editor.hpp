@@ -161,6 +161,10 @@ private:
 
     void HandleVisual(KeyEvent key);
     void ExitVisual();
+
+    bool WriteFileKeepName(const std::filesystem::path& path);
+    static bool IsPrefixOf(const std::string& name, const std::string& full);
+    void ReloadBuffer(const std::filesystem::path& path);
 };
 
 } // namespace sjtu
