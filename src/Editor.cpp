@@ -587,7 +587,8 @@ void Editor::ExecuteCommandLine() {
         if(arg.empty()) {
             if(!SaveBuffer({})) return;
         } else {
-            if(!WriteFileKeepName(arg)) return;
+            //
+            if(!SaveBuffer(arg)) return;
         }
         running_ = false;
         return;
@@ -612,6 +613,10 @@ void Editor::ExecuteCommandLine() {
     }
     //edit
     if(IsPrefixOf(name, "edit")) {
+        if(!arg.empty() && arg.find_first_of(" \t") != std::string::npos) {
+            message_ = "E488: Trailing characters";
+            return;
+        }
         if(!force && buffer_.IsModified()) {
             message_ = "E37: No write since last change (add ! to override)";
             return;
