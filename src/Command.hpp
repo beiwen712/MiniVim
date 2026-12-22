@@ -45,6 +45,8 @@ enum class ActionKind {
     InsertAtLineEnd,
     //
     EnterVisual,
+    EnterVisualLine,
+    SwapVisual,
     // x / X
     DeleteChar,
     DeleteCharBackward,

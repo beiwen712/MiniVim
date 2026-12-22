@@ -116,10 +116,11 @@ private:
 
     struct VisualState {
         bool active_{false};
+        bool line_mode_{false};
         Position start_;
     };
     VisualState visual_;
-    void EnterVisual();
+    void EnterVisual(bool line_mode, size_t count);
     void LeaveVisual();
     void ExecuteVisualOperator(const EditorAction& action);
     void MaybeSnapshotLine(std::size_t row, std::size_t col);

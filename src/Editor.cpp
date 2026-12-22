@@ -197,6 +197,10 @@ void Editor::RefreshScreen() {
     state.command_ = command_;
     state.message_ = message_;
     state.search_prompt_ = search_mode_ ? (pending_forward_ ? '/' : '?') : ':';
+    state.visual_active_ = visual_.active_;
+    state.visual_line_mode_ = visual_.line_mode_;
+    state.visual_start_ = visual_.start_;
+    state.visual_end_ = window_.GetCursor();
     //3. 让Renderer生成一帧字符串,再交给Terminal输出
     terminal_.WriteOutput(renderer_.Render(buffer_, window_, state));
     //这里是你唯一需要调用Terminal中的接口的地方,请调用WriteOutput
@@ -416,10 +420,16 @@ void Editor::Execute(const EditorAction& action) {
         ExecuteUndoLine();
         return;
     case ActionKind::EnterVisual:
-        if(mode_ == Mode::Visual) {
-            LeaveVisual();
-        } else {
-            EnterVisual();
+        EnterVisual(false, action.count_);
+        return;
+    case ActionKind::EnterVisualLine:
+        EnterVisual(true, action.count_);
+        return;
+    case ActionKind::SwapVisual:
+        if(visual_.active_) {
+            Position tmp = window_.GetCursor();
+            window_.SetCursor(buffer_, visual_.start_, false);
+            visual_.start_ = tmp;
         }
         return;
     default:
@@ -1438,12 +1448,37 @@ void Editor::HandleVisual(KeyEvent key) {
     Execute(action);
 }
 
-void Editor::EnterVisual() {
+void Editor::EnterVisual(bool line_mode, size_t count) {
+    if(mode_ == Mode::Visual) {
+        if(visual_.line_mode_ == line_mode) {
+            ExitVisual();
+        } else {
+            visual_.line_mode_ = line_mode;
+        }
+        return;
+    }
     visual_.active_ = true;
+    visual_.line_mode_ = line_mode;
     visual_.start_ = window_.GetCursor();
     mode_ = Mode::Visual;
     normal_parser_.reset();
     normal_parser_.SetVisualMode(true);
+    if(count > 1) {
+        if(line_mode) {
+            Position p = visual_.start_;
+            p.row_ = std::min(p.row_ + count - 1, buffer_.GetLineCount() - 1);
+            window_.SetCursor(buffer_, p, false);
+        } else {
+            Position p = visual_.start_;
+            for(size_t i = 0; i < count - 1; ++i) {
+                const auto& line = buffer_.GetLineAt(p.row_);
+                if(p.column_ + 1 < line.size()) ++p.column_;
+                else if(p.row_ + 1 < buffer_.GetLineCount()) { ++p.row_; p.column_ = 0; }
+                else break;
+            }
+            window_.SetCursor(buffer_, p, false);
+        }
+    }
 }
 
 void Editor::ExecuteVisualOperator(const EditorAction& action) {

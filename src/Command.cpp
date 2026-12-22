@@ -319,14 +319,23 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         a.linewise_ = false;
         return a;
     }
-    if(ch == 'v') {
+    if(ch == 'v' || ch == 'V') {
         size_t count = TakeCount();
         if(pending_op_.has_value()) {
             ResetAll();
             return {};
         }
-        EditorAction a = MakeCommand(ActionKind::EnterVisual, 1);
+        EditorAction a;
+        a.kind_ = (ch == 'V') ? ActionKind::EnterVisualLine : ActionKind::EnterVisual;
+        a.count_ = count;
+        a.has_count_ = has_explicit_count_;
         ResetAll();
+        return a;
+    }
+    if(ch == 'o' && visual_active_) {
+        ResetAll();
+        EditorAction a;
+        a.kind_ = ActionKind::SwapVisual;
         return a;
     }
     // 数字积累，特判 0 

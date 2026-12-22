@@ -19,8 +19,11 @@ struct RenderState {
     Mode mode_{Mode::Normal};
     std::string command_;
     std::string message_;
-
     char search_prompt_{':'}; // '/' '?' ':'
+    bool visual_active_{false};
+    bool visual_line_mode_{false};
+    Position visual_start_{};
+    Position visual_end_{};
 };
 
 class Renderer {
