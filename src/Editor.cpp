@@ -5,6 +5,7 @@
 #include <cctype>
 #include <exception>
 #include <iostream>
+#include <fstream>
 
 //以下提示均可用于Basic部分的实现,部分函数在Advanced部分中需要修改
 //在该文件中,有些函数我们完整保留了正确的实现,有些函数去掉了一些,其余的完全需要你自己填写
@@ -1473,15 +1474,28 @@ bool Editor::WriteFileKeepName(const std::filesystem::path& path) {
 }
 
 void Editor::ReloadBuffer(const std::filesystem::path& path) {
-    try { 
-        Buffer reloaded(path);
-        buffer_.Restore(reloaded.Snapshot());
-        buffer_.SetPath(path);
-        buffer_.SetModified(false);
-    } catch(const std::exception& e) {
-        message_ = e.what();
-        return;
+    std::vector<std::string> lines;
+
+    std::error_code ec;
+    bool exists = std::filesystem::exists(path, ec);
+    if(exists) {
+        std::ifstream    in(path);
+        if(!in) {
+            message_ = "E484: Can't open file " + path.string();
+            return;
+        }
+        std::string line;
+        while(std::getline(in, line)) {
+            lines.push_back(line);
+        }
+        if(line.empty()) lines.push_back("");
+    } else {
+        lines.push_back("");
     }
+    
+    buffer_.Restore(std::move(lines));
+    buffer_.SetPath(path);
+    buffer_.SetModified(false);
     window_.SetCursor(buffer_, {0, 0}, false);
 }
 } // namespace sjtu
