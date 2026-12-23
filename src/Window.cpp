@@ -272,6 +272,7 @@ void Window::MoveLeft(const Buffer& buffer, std::size_t count) {
     const auto& line = buffer.GetLineAt(cursor_.row_);
     size_t old = cursor_.column_;
     cursor_.column_ = (cursor_.column_ >= count) ? cursor_.column_ - count : 0;
+    caret_after_text = cursor_.column_ >= line.size();
     if(cursor_.column_ != old)
         ResetDesiredColumn(buffer);
     // throw std::runtime_error("Not implemented.");
@@ -283,6 +284,7 @@ void Window::MoveRight(const Buffer& buffer, std::size_t count) {
     size_t max_col = visual_cursor_ ? line_len : ((line_len==0) ? 0 : line_len - 1);
     size_t old = cursor_.column_;
     cursor_.column_ = std::min(cursor_.column_ + count, max_col);
+    caret_after_text = cursor_.column_ >= buffer.GetLineAt(cursor_.row_).size();
     if(old != cursor_.column_)
         ResetDesiredColumn(buffer);
     // throw std::runtime_error("Not implemented.");
@@ -297,6 +299,7 @@ void Window::MoveUp(const Buffer& buffer, std::size_t count) {
     std::size_t col = RenderColumnToBufferColumn(line, desired_column_);
     std::size_t max_col = visual_cursor_ ? line.size() : (line.empty() ? 0 : line.size() - 1);
     cursor_.column_ = std::min(col, max_col);
+    caret_after_text = cursor_.column_ >= line.size();
     //经过短行时不要更新desired_screen_column_,这样继续移动到长行时能回到原来的列
     // throw std::runtime_error("Not implemented.");
 }
@@ -314,6 +317,7 @@ void Window::MoveDown(const Buffer& buffer, std::size_t count) {
     std::size_t col = RenderColumnToBufferColumn(line, desired_column_);
     std::size_t max_col = visual_cursor_ ? line.size() : (line.empty() ? 0 : line.size() - 1);
     cursor_.column_ = std::min(col, max_col);
+    caret_after_text = cursor_.column_ >= line.size();
     // throw std::runtime_error("Not implemented.");
 }
 
@@ -343,6 +347,7 @@ void Window::MoveLineEnd(const Buffer& b) {
     const auto& line = b.GetLineAt(cursor_.row_);
     cursor_.column_ = visual_cursor_ ? line.size() : (line.empty() ? 0 : line.size() - 1);
     desired_column_ = std::numeric_limits<size_t>::max();
+    caret_after_text = cursor_.column_ >= line.size();
 }
 
 void Window::ClampCursor(const Buffer& b) {
@@ -350,6 +355,7 @@ void Window::ClampCursor(const Buffer& b) {
     size_t col = RenderColumnToBufferColumn(line, desired_column_);
     std::size_t max_col = visual_cursor_ ? line.size() : (line.empty() ? 0 : line.size() - 1);
     cursor_.column_ = std::min(col, max_col);
+    caret_after_text = cursor_.column_ >= line.size();
 } 
 void Window::MoveFileStart(const Buffer& b, size_t count, bool has_count) {
     size_t row;
