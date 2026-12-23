@@ -297,10 +297,15 @@ void Window::MoveUp(const Buffer& buffer, std::size_t count) {
     if(cursor_.row_ >= count) cursor_.row_ -= count;
     else cursor_.row_ = 0;
     const std::string& line=buffer.GetLineAt(cursor_.row_);
+    
     std::size_t col = RenderColumnToBufferColumn(line, desired_column_);
     std::size_t max_col = line.empty() ? 0 : line.size() - 1;
-    cursor_.column_ = std::min(col, max_col);
-    caret_after_text = false;
+    col = std::min(col, max_col);
+    if(desired_column_ == std::numeric_limits<size_t>::max()) {
+        std::size_t col = line.size();
+    }
+    cursor_.column_ = col;
+    caret_after_text = (col >= line.size() && !line.empty());
     //经过短行时不要更新desired_screen_column_,这样继续移动到长行时能回到原来的列
     // throw std::runtime_error("Not implemented.");
 }
@@ -317,8 +322,12 @@ void Window::MoveDown(const Buffer& buffer, std::size_t count) {
     const std::string& line=buffer.GetLineAt(cursor_.row_);
     std::size_t col = RenderColumnToBufferColumn(line, desired_column_);
     std::size_t max_col = line.empty() ? 0 : line.size() - 1;
-    cursor_.column_ = std::min(col, max_col);
-    caret_after_text = false;
+    col = std::min(col, max_col);
+    if(desired_column_ == std::numeric_limits<size_t>::max()) {
+        std::size_t col = line.size();
+    }
+    cursor_.column_ = col;
+    caret_after_text = (col >= line.size() && !line.empty());
     // throw std::runtime_error("Not implemented.");
 }
 
