@@ -198,6 +198,7 @@ void Buffer::EraseRange(std::size_t r1, std::size_t c1, std::size_t r2, std::siz
     if(!(r1 < lines_.size() && r2 < lines_.size()) || !(r1 < r2 || (r1 == r2 && c1 <= c2))) {
         throw std::runtime_error("??");
     }
+    if(r1 == r2 && c1 == c2) return;
     if(r1 == r2) {
         lines_[r1].erase(c1, c2 - c1);
     } else {
