@@ -1530,6 +1530,15 @@ void Editor::ExecuteVisualOperator(const EditorAction& action) {
         ExitVisual();
         return;
     }
+    if(text.empty()) {
+        if(action.kind_ == ActionKind::Change) {
+            ExitVisual();
+            EnterInsert(lo);
+            return;
+        }
+        ExitVisual();
+        return;
+    }
     BeginEdit(lo);
     if(lo.row_ != hi.row_) window_.NotifyLinesDeleted(lo.row_ + 1, hi.row_ - lo.row_);
     buffer_.EraseRange(lo.row_, lo.column_, hi.row_, hi.column_);
