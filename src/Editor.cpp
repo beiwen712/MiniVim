@@ -753,7 +753,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
         }
 
         std::string text = buffer_.GetLines(r1, r2);
-        if(!text.empty()) WriteRegister(effective_action.reg_, text, true);
+        WriteRegister(effective_action.reg_, text, true);
 
         if(effective_action.kind_ == ActionKind::Yank) {
             if(has_motion && motion_end.row_ < start.row_) {
@@ -1015,7 +1015,7 @@ void Editor::ExecuteDeleteChar(const EditorAction& action, bool backward) {
         if(col >= new_size) 
             col = new_size ? new_size - 1 : 0;
     }
-    
+
     WriteRegister(action.reg_, removed, false);
     window_.SetCursor(buffer_, {row, col}, false);
     CommitEdit();
@@ -1597,7 +1597,7 @@ void Editor::ReloadBuffer(const std::filesystem::path& path) {
 }
 
 void Editor::ExecuteVisualIndent(const EditorAction& action, bool right) {
-    //
+    
 }
 
 } // namespace sjtu
