@@ -147,7 +147,7 @@ private:
 
     void ExecuteReplaceChar(const EditorAction& action);
     void ExecuteIndent(const EditorAction& action, bool right);
-
+    void ExecuteVisualIndent(const EditorAction& action, bool right);
       //MacroPlay
     bool recording_ = false;
     char recording_reg_ = 0;

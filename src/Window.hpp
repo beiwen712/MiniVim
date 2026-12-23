@@ -37,6 +37,7 @@ public:
 
     struct TextRange { Position start_, end_; };
     TextRange GetTextObjectRange(const Buffer &b, Motion m, size_t count);
+    void SetVisual(bool v) { visual_cursor_ = v; }
 
 private:
     void MoveLeft(const Buffer& buffer, size_t count);
@@ -68,6 +69,7 @@ private:
     bool caret_after_text = false;
     std::map<char, Position> marks_; //维护标记
 
+    bool visual_cursor_{false};
     TextRange WordObj(const Buffer& b, size_t count, bool big, bool inner);
     TextRange BlockObj(const Buffer& b, size_t count, char open, char close, bool inner);
     TextRange ParaObj(const Buffer& b, size_t count, bool inner);

@@ -397,7 +397,8 @@ void Editor::Execute(const EditorAction& action) {
         return;
     case ActionKind::Indent:
     case ActionKind::Outdent:
-        ExecuteIndent(action, action.kind_ == ActionKind::Indent);
+        if(visual_.active_) ExecuteVisualIndent(action, action.kind_ == ActionKind::Indent);
+        else ExecuteIndent(action, action.kind_ == ActionKind::Indent);
         return;
     case ActionKind::StartRecord:
         recording_ = true;
@@ -1460,6 +1461,7 @@ void Editor::EnterVisual(bool line_mode, size_t count) {
     visual_.active_ = true;
     visual_.line_mode_ = line_mode;
     visual_.start_ = window_.GetCursor();
+    window_.SetVisual(!line_mode);
     mode_ = Mode::Visual;
     normal_parser_.reset();
     normal_parser_.SetVisualMode(true);
@@ -1546,6 +1548,8 @@ void Editor::ExitVisual() {
     visual_.active_ = false;
     mode_ = Mode::Normal;
     normal_parser_.SetVisualMode(false);
+    window_.SetVisual(false);
+    window_.SetCursor(buffer_, window_.GetCursor(), false);
 }
 
 void Editor::LeaveVisual() {
@@ -1591,5 +1595,10 @@ void Editor::ReloadBuffer(const std::filesystem::path& path) {
     }
     window_.SetCursor(buffer_, {0, 0}, false);
 }
+
+void Editor::ExecuteVisualIndent(const EditorAction& action, bool right) {
+    //
+}
+
 } // namespace sjtu
 

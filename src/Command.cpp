@@ -292,8 +292,8 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         char tag = textobject_tag_;
         textobject_tag_ = 0;
         Motion m = TextObjectToMotion(tag, ch);
-        bool had_count_ = has_explicit_count_;
         size_t cnt = TakeCount();
+        bool had_count_ = has_explicit_count_;
         EditorAction a;
         a.kind_ = *pending_op_;
         a.motion_ = m;
@@ -307,8 +307,8 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
     if(textobject_tag_ != 0 && visual_active_ && !pending_op_.has_value()) {
         char tag = textobject_tag_;
         textobject_tag_ = 0;
-        bool had_count = has_explicit_count_;
         size_t count = TakeCount();
+        bool had_count = has_explicit_count_;
         Motion m = TextObjectToMotion(tag, ch);
         ResetAll();
         EditorAction a;
@@ -441,7 +441,7 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
             ActionKind kind = (ch == 'd') ? ActionKind::Delete :
                               (ch == 'c') ? ActionKind::Change : 
                               (ch == 'y') ? ActionKind::Yank :
-                              (ch == '<') ? ActionKind::Indent : ActionKind::Outdent; 
+                              (ch == '<') ? ActionKind::Outdent : ActionKind::Indent; 
             size_t count = TakeCount();
             EditorAction a;
             a.kind_ = kind;
