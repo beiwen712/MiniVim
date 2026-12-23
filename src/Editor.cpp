@@ -753,7 +753,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
         }
 
         std::string text = buffer_.GetLines(r1, r2);
-        WriteRegister(effective_action.reg_, text, true);
+        if(!text.empty()) WriteRegister(effective_action.reg_, text, true);
 
         if(effective_action.kind_ == ActionKind::Yank) {
             if(has_motion && motion_end.row_ < start.row_) {
@@ -1015,7 +1015,7 @@ void Editor::ExecuteDeleteChar(const EditorAction& action, bool backward) {
         if(col >= new_size) 
             col = new_size ? new_size - 1 : 0;
     }
-
+    
     WriteRegister(action.reg_, removed, false);
     window_.SetCursor(buffer_, {row, col}, false);
     CommitEdit();
@@ -1492,7 +1492,7 @@ void Editor::ExecuteVisualOperator(const EditorAction& action) {
     bool line_mode = visual_.line_mode_;
     if(line_mode) {
         std::string text = buffer_.GetLines(lo.row_, hi.row_);
-        WriteRegister(action.reg_, text, true);
+        if(!text.empty()) WriteRegister(action.reg_, text, true);
         if(action.kind_ == ActionKind::Yank) {
             window_.SetCursor(buffer_, {lo.row_, 0}, false);
             ExitVisual();
@@ -1523,7 +1523,7 @@ void Editor::ExecuteVisualOperator(const EditorAction& action) {
         }
     }
     std::string text = buffer_.GetRange(lo.row_, lo.column_, hi.row_, hi.column_);
-    WriteRegister(action.reg_, text, false);
+    if(!text.empty()) WriteRegister(action.reg_, text, false);
     bool is_linewise = false;
     if(action.kind_ == ActionKind::Yank) {
         window_.SetCursor(buffer_, lo, false);
