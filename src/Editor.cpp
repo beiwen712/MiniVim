@@ -1597,7 +1597,38 @@ void Editor::ReloadBuffer(const std::filesystem::path& path) {
 }
 
 void Editor::ExecuteVisualIndent(const EditorAction& action, bool right) {
-    
+    Position start = visual_.start_;
+    Position end = window_.GetCursor();
+    Position lo = start, hi = end;
+    if(lo.row_ > hi.row_ || (lo.row_ == hi.row_ && lo.column_ > hi.column_))
+        std::swap(lo, hi);
+    std::size_t r1 = lo.row_;
+    std::size_t r2 = hi.row_;
+
+    BeginEdit({r1, 0});
+    for(std::size_t r = r1; r <= r2; ++r){
+        const std::string& line = buffer_.GetLineAt(r);
+        if(line.empty()) continue;
+
+        std::size_t W = 0;
+        std::size_t idx = 0;
+        while(idx < line.size() && (line[idx] == ' ' || line[idx] == '\t')) {
+            W = NextScreenColumn(W, line[idx]);
+            ++idx;
+        }
+        std::size_t new_W = right ? (W + 4) : (W >= 4 ? W - 4 : 0);
+        std::string new_line = std::string(new_W, ' ') + line.substr(idx);
+        buffer_.SetLine(r, new_line);
+    }
+    const std::string& first_line = buffer_.GetLineAt(r1);
+    std::size_t col = 0;
+    while(col < first_line.size() && first_line[col] == ' ') ++col;
+    if(col >= first_line.size()) {
+        col = first_line.empty() ? 0 : first_line.size() - 1;
+    }
+    window_.SetCursor(buffer_, {r1, col}, false);
+    ExitVisual();
+    CommitEdit();
 }
 
 } // namespace sjtu
