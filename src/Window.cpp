@@ -835,7 +835,7 @@ void Window::ScrollByLines(const Buffer& b, long long delta) {
     size_t max_top = total > rows ? total - rows : 0;
     long long new_top = static_cast<long long>(viewport_.top_) + delta;
     if(new_top < 0) new_top = 0;
-    if(new_top > max_top) new_top = max_top;
+    if(new_top > max_top) new_top = static_cast<long long>(max_top);
     viewport_.top_ = static_cast<size_t>(new_top);
     if(cursor_.row_ < viewport_.top_) {
         cursor_.row_ = viewport_.top_;
