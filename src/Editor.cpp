@@ -445,14 +445,14 @@ void Editor::Execute(const EditorAction& action) {
     case ActionKind::ScrollDown: {
         size_t c = action.count_;
         if(c > buffer_.GetLineCount()) c = buffer_.GetLineCount();
-        window_.ScrollByLines(buffer_, 1 * static_cast<long>(c));
+        window_.ScrollByLines(buffer_, 1ll * static_cast<long long>(c));
         return;
     }
         
     case ActionKind::ScrollUp: {
         size_t c = action.count_;
         if(c > buffer_.GetLineCount()) c = buffer_.GetLineCount();
-        window_.ScrollByLines(buffer_, -1 * static_cast<long>(action.count_));
+        window_.ScrollByLines(buffer_, -1ll * static_cast<long long>(c));
         return;
     }
         

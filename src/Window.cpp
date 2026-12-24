@@ -829,11 +829,11 @@ void Window::ScrollToBottom(const Buffer& b) {
     size_t target = cursor_.row_ >= rows - 1 ? cursor_.row_ - (rows - 1) : 0;
     viewport_.top_ = std::min(target, max_top);
 }
-void Window::ScrollByLines(const Buffer& b, long delta) {
+void Window::ScrollByLines(const Buffer& b, long long delta) {
     size_t rows = viewport_.rows_ == 0 ? 1 : viewport_.rows_;
     size_t total = b.GetLineCount();
     size_t max_top = total > rows ? total - rows : 0;
-    long new_top = static_cast<long>(viewport_.top_) + delta;
+    long long new_top = static_cast<long long>(viewport_.top_) + delta;
     if(new_top < 0) new_top = 0;
     if(new_top > max_top) new_top = max_top;
     viewport_.top_ = static_cast<size_t>(new_top);
