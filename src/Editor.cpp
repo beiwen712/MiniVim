@@ -259,7 +259,7 @@ void Editor::Execute(const EditorAction& action) {
         }
 
         if(visual_.active_ && is_textobject(*action.motion_)) {
-            auto tr = window_.GetTextObjectRange(buffer_, *action.motion_, action.count_);
+            auto tr = window_.GetTextObjectRange(buffer_, *action.motion_, action.count_, action.ch_);
             if(tr.start_.row_ != tr.end_.row_ || tr.start_.column_ != tr.end_.column_) {
                 visual_.start_ = tr.start_;
                 Position last = tr.end_;
@@ -796,7 +796,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
     bool reserved = false;
 
     if(effective_action.motion_.has_value() && is_textobject(*effective_action.motion_)) {
-        Window::TextRange tr = window_.GetTextObjectRange(buffer_, *effective_action.motion_, effective_action.count_);
+        Window::TextRange tr = window_.GetTextObjectRange(buffer_, *effective_action.motion_, effective_action.count_, effective_action.ch_);
         if(tr.start_.row_ == tr.end_.row_ && tr.start_.column_ == tr.end_.column_) return;
         lo = tr.start_;
         hi = tr.end_;

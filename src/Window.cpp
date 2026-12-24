@@ -749,23 +749,36 @@ Window::TextRange Window::ParaObj(const Buffer& b, size_t count, bool inner) {
     return { {first, 0}, {last, b.GetLineAt(last).size()} };
 }
 // ==== i" / a" ====
-Window::TextRange Window::QuoteObj(const Buffer& b, size_t count, bool inner) {
+Window::TextRange Window::QuoteObj(const Buffer& b, size_t count, bool inner, char quote) {
     const auto& line = b.GetLineAt(cursor_.row_);
     size_t col = cursor_.column_;
 
-    size_t before = std::string::npos, after = std::string::npos;
-    for(size_t c = 0; c < col; ++c) {
-        if(line[c] == '"') before = c;
+    size_t first = std::string::npos, last = std::string::npos;
+    for(size_t c = col + 1; c-- > 0; ) {
+        if(line[c] == quote) { first = c; break; }
     }
-    for(size_t c = col + 1; c < line.size(); ++c) {
-        if(line[c] == '"' && after == std::string::npos) after = c;
+    if(first != std::string::npos) {
+        for(size_t c = first + 1; c < line.size(); ++c) {
+            if(line[c] == quote) { last = c; break; }
+        }
     }
-    if(before == std::string::npos || after == std::string::npos)
+    if(first != std::string::npos && last == std::string::npos) {
+        for(size_t c = first; c-- > 0; ) {
+            if(line[c] == quote) { last = first; first = c; break; }
+        }
+        if(first == std::string::npos) {
+            for(size_t c = col; c < line.size(); ++c) {
+                if(line[c] == quote) { last = c; break; }
+            }
+        }
+    }
+    if(first == std::string::npos || last == std::string::npos) {
         return {cursor_, cursor_};
-    if(inner) return { {cursor_.row_, before + 1}, {cursor_.row_, after} };
-    return { {cursor_.row_, before}, {cursor_.row_, after + 1} };
+    }
+    if(inner) return { {cursor_.row_, first + 1}, {cursor_.row_, last} };
+    return { {cursor_.row_, first}, {cursor_.row_, last + 1} };
 }
-Window::TextRange Window::GetTextObjectRange(const Buffer& b, Motion m, size_t count) {
+Window::TextRange Window::GetTextObjectRange(const Buffer& b, Motion m, size_t count, char quote) {
     switch(m) {
         case Motion::InnerWord:    return WordObj(b, count, false, true);
         case Motion::AWord:        return WordObj(b, count, false, false);
@@ -781,8 +794,8 @@ Window::TextRange Window::GetTextObjectRange(const Buffer& b, Motion m, size_t c
         case Motion::AAngle:       return BlockObj(b, count, '<', '>', false);
         case Motion::InnerParagraph: return ParaObj(b, count, true);
         case Motion::AParagraph:     return ParaObj(b, count, false);
-        case Motion::InnerQuote:   return QuoteObj(b, count, true);
-        case Motion::AQuote:       return QuoteObj(b, count, false);
+        case Motion::InnerQuote:   return QuoteObj(b, count, true, quote);
+        case Motion::AQuote:       return QuoteObj(b, count, false, quote);
         default: return {cursor_, cursor_};
     }
 }

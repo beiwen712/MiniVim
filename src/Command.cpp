@@ -13,7 +13,7 @@ namespace {
             case '[': case ']': return inner ? Motion::InnerBracket : Motion::ABracket;
             case 'B': case '{': case '}': return inner ? Motion::InnerBrace : Motion::ABrace;
             case '<': case '>': return inner ? Motion::InnerAngle : Motion:: AAngle;
-            case '"': case '\'': case '`': return Motion::AQuote;
+            case '"': case '\'': case '`': return inner ? Motion::InnerQuote : Motion::AQuote;
             default: return Motion::InnerWord;
         }
     }
@@ -301,6 +301,7 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         a.count_ = pending_count_ * cnt;
         a.has_count_ = has_pending_count_ || had_count_;
         a.linewise_ = false;
+        a.ch_ = ch;
         ResetAll();
         return a;
     }
@@ -317,6 +318,7 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         a.count_ = count;
         a.has_count_ = had_count;
         a.linewise_ = false;
+        a.ch_ = ch;
         return a;
     }
     if(ch == 'v' || ch == 'V') {

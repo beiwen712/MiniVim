@@ -36,7 +36,7 @@ public:
     void NotifyLineJoined(std::size_t row, std::size_t row_len, bool added_space, bool next_empty);
 
     struct TextRange { Position start_, end_; };
-    TextRange GetTextObjectRange(const Buffer &b, Motion m, size_t count);
+    TextRange GetTextObjectRange(const Buffer &b, Motion m, size_t count, char quote = '"');
     void SetVisual(bool v) { visual_cursor_ = v; }
 
 private:
@@ -73,7 +73,7 @@ private:
     TextRange WordObj(const Buffer& b, size_t count, bool big, bool inner);
     TextRange BlockObj(const Buffer& b, size_t count, char open, char close, bool inner);
     TextRange ParaObj(const Buffer& b, size_t count, bool inner);
-    TextRange QuoteObj(const Buffer& b, size_t count, bool inner);
+    TextRange QuoteObj(const Buffer& b, size_t count, bool inner, char quote);
     static size_t RunEnd(const std::string& ln, size_t p, bool big);
 };
 
