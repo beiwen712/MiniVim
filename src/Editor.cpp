@@ -443,10 +443,10 @@ void Editor::Execute(const EditorAction& action) {
         window_.ScrollToBottom(buffer_);
         return;
     case ActionKind::ScrollDown:
-        window_.ScrollByLines(buffer_, 1);
+        window_.ScrollByLines(buffer_, action.count_);
         return;
     case ActionKind::ScrollUp:
-        window_.ScrollByLines(buffer_, -1);
+        window_.ScrollByLines(buffer_, -action.count_);
         return;
     case ActionKind::ScrollHalfDown:
         window_.ScrollHalfScreen(buffer_, true, action.count_, action.has_count_);
