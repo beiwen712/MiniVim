@@ -847,10 +847,9 @@ void Window::ScrollByLines(const Buffer& b, size_t delta) {
         ResetDesiredColumn(b);
     }
 }
-void Window::ScrollHalfScreen(const Buffer& b, bool down, size_t count) {
+void Window::ScrollHalfScreen(const Buffer& b, bool down, size_t count, bool has_explicit_count) {
     size_t rows = viewport_.rows_ == 0 ? 1 : viewport_.rows_;
-    // size_t step = (count != 0) ? count : std::max<size_t>(1, rows / 2);
-    size_t step = std::max<size_t>(1, rows / 2);
+    size_t step = has_explicit_count ? count : std::max<size_t>(1, rows / 2);
     size_t total = b.GetLineCount();
     size_t max_top = total > rows ? total - rows : 0;
     

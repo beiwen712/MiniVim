@@ -43,7 +43,7 @@ public:
     void ScrollToCenter(const Buffer& buffer);
     void ScrollToBottom(const Buffer& buffer);
     void ScrollByLines(const Buffer& buffer, size_t delta);
-    void ScrollHalfScreen(const Buffer& buffer, bool down, size_t count);
+    void ScrollHalfScreen(const Buffer& buffer, bool down, size_t count, bool has_explicit_count);
 
 private:
     void MoveLeft(const Buffer& buffer, size_t count);
