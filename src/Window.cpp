@@ -863,8 +863,9 @@ void Window::ScrollHalfScreen(const Buffer& b, bool down, size_t count) {
     } else {
         size_t new_top = viewport_.top_ > step ? viewport_.top_ - step : 0;
         size_t actual = viewport_.top_ - new_top;
-        size_t new_row = cursor_.row_ > actual ? cursor_.row_ - actual : 0;
-        if(new_row < new_top) new_row = new_top;
+        //test
+        size_t new_row = cursor_.row_ > step ? cursor_.row_ - step : 0;
+        // if(new_row < new_top) new_row = new_top;
         viewport_.top_ = new_top;
         cursor_.row_ = new_row;
     }
