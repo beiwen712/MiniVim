@@ -829,14 +829,14 @@ void Window::ScrollToBottom(const Buffer& b) {
     size_t target = cursor_.row_ >= rows - 1 ? cursor_.row_ - (rows - 1) : 0;
     viewport_.top_ = std::min(target, max_top);
 }
-void Window::ScrollByLines(const Buffer& b, size_t delta) {
+void Window::ScrollByLines(const Buffer& b, long delta) {
     size_t rows = viewport_.rows_ == 0 ? 1 : viewport_.rows_;
     size_t total = b.GetLineCount();
     size_t max_top = total > rows ? total - rows : 0;
-    size_t new_top = viewport_.top_ + delta;
+    long new_top = static_cast<long>(viewport_.top_) + delta;
     if(new_top < 0) new_top = 0;
     if(new_top > max_top) new_top = max_top;
-    viewport_.top_ = new_top;
+    viewport_.top_ = static_cast<size_t>(new_top);
     if(cursor_.row_ < viewport_.top_) {
         cursor_.row_ = viewport_.top_;
         ClampCursor(b);
@@ -855,17 +855,16 @@ void Window::ScrollHalfScreen(const Buffer& b, bool down, size_t count, bool has
     
     if(down) {
         size_t new_top = std::min(viewport_.top_ + step, max_top);
-        size_t actual = new_top - viewport_.top_;
-        size_t new_row = std::min(cursor_.row_ + actual, total - 1);
-        if(new_row < new_top) new_row = new_top;
+        // size_t actual = new_top - viewport_.top_;
+        size_t new_row = std::min(cursor_.row_ + step, total - 1);
+        // if(new_row < new_top) new_row = new_top;
         viewport_.top_ = new_top;
         cursor_.row_ = new_row;
     } else {
         size_t new_top = viewport_.top_ > step ? viewport_.top_ - step : 0;
-        size_t actual = viewport_.top_ - new_top;
-        //test
-        size_t new_row = cursor_.row_ > actual ? cursor_.row_ - actual : 0;
-        if(new_row < new_top) new_row = new_top;
+        // size_t actual = viewport_.top_ - new_top;
+        size_t new_row = cursor_.row_ > step ? cursor_.row_ - step : 0;
+        // if(new_row < new_top) new_row = new_top;
         viewport_.top_ = new_top;
         cursor_.row_ = new_row;
     }
