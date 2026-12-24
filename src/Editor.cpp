@@ -449,10 +449,10 @@ void Editor::Execute(const EditorAction& action) {
         window_.ScrollByLines(buffer_, -1);
         return;
     case ActionKind::ScrollHalfDown:
-        window_.ScrollHalfScreen(buffer_, true);
+        window_.ScrollHalfScreen(buffer_, true, action.count_);
         return;
     case ActionKind::ScrollHalfUp:
-        window_.ScrollHalfScreen(buffer_, false);
+        window_.ScrollHalfScreen(buffer_, false, action.count_);
         return;
     default:
         break;

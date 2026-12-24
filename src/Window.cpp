@@ -847,19 +847,25 @@ void Window::ScrollByLines(const Buffer& b, size_t delta) {
         ResetDesiredColumn(b);
     }
 }
-void Window::ScrollHalfScreen(const Buffer& b, bool down) {
+void Window::ScrollHalfScreen(const Buffer& b, bool down, size_t count) {
+    if(count == 0) count = 1;
     size_t rows = viewport_.rows_ == 0 ? 1 : viewport_.rows_;
-    size_t half = std::max<size_t>(1, rows / 2);
+    size_t step = (count != 0) ? count : std::max<size_t>(1, rows / 2);
     size_t total = b.GetLineCount();
     size_t max_top = total > rows ? total - rows : 0;
+    
     if(down) {
-        size_t new_top = std::min(viewport_.top_ + half, max_top);
-        size_t new_row = std::min(cursor_.row_ + half, total - 1);
+        size_t new_top = std::min(viewport_.top_ + step, max_top);
+        size_t actual = new_top - viewport_.top_;
+        size_t new_row = std::min(cursor_.row_ + actual, total - 1);
+        if(new_row < new_top) new_row = new_top;
         viewport_.top_ = new_top;
         cursor_.row_ = new_row;
     } else {
-        size_t new_top = viewport_.top_ > half ? viewport_.top_ - half : 0;
-        size_t new_row = cursor_.row_ > half ? cursor_.row_ - half : 0;
+        size_t new_top = viewport_.top_ > step ? viewport_.top_ - step : 0;
+        size_t actual = viewport_.top_ - new_top;
+        size_t new_row = cursor_.row_ > actual ? cursor_.row_ - actual : 0;
+        if(new_row < new_top) new_row = new_top;
         viewport_.top_ = new_top;
         cursor_.row_ = new_row;
     }
