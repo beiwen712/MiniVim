@@ -655,72 +655,75 @@ Window::TextRange Window::WordObj(const Buffer& b, size_t count, bool big, bool 
 }
 // ==== ib / ab / iB / aB / i[ / a[ ====
 Window::TextRange Window::BlockObj(const Buffer& b, size_t count, char open, char close, bool inner) {
-    std::size_t open_row = 0, open_col = 0;
-    bool found_open = false;
-    std::size_t depth = 0;
-
-    for(std::size_t r = cursor_.row_ + 1; r-- > 0; ) {
-        const auto& line = b.GetLineAt(r);
-        std::size_t c = (r == cursor_.row_) ? cursor_.column_ + 1 : line.size();
-        while(c-- > 0) {
-            if(line[c] == close) ++depth;
-            else if(line[c] == open) {
-                if(depth == 0) { open_row = r; open_col = c; found_open = true; break; }
-                --depth;
-            }
-            if(r == cursor_.row_ && c == 0) break;
-        }
-        if(found_open) break;
-    }
-
-    if(!found_open) {
-        const auto& line = b.GetLineAt(cursor_.row_);
-        if(cursor_.column_ < line.size() && line[cursor_.column_] == open) {
-            open_row = cursor_.row_;
-            open_col = cursor_.column_;
-            found_open = true;
-        }
-    }
-    if(found_open) {
-        size_t d = 1;
-        for(size_t r = open_row; r < b.GetLineCount(); ++r) {
+    if(count == 0) count = 1;
+    auto find_open_before = [&](Position start) -> std::optional<Position> {
+        size_t depth = 0;
+        for(size_t r = start.row_ + 1; r > 0; ) {
+            --r;
             const auto& line = b.GetLineAt(r);
-            size_t c = (r == open_row) ? open_col + 1 : 0;
+            size_t c = (r == start.row_) ? start.column_ : line.size();
+            while(c > 0) {
+                --c;
+                if(line[c] == close) ++depth;
+                else if(line[c] == open) {
+                    if(depth == 0) return Position{r, c};
+                    --depth;
+                }
+            }
+        }
+        return std::nullopt;
+    };
+    auto find_open_after = [&](Position start) -> std::optional<Position> {
+        for(size_t r = start.row_; r < b.GetLineCount(); ++r) {
+            const auto& line = b.GetLineAt(r);
+            size_t c = (r == start.row_) ? start.column_ : 0;
+            while(c < line.size()) {
+                if(line[c] == open) return Position{r, c};
+                ++c;
+            }
+        }
+        return std::nullopt;
+    };
+    auto find_close = [&](Position opos) -> std::optional<Position> {
+        size_t depth = 1;
+        for(size_t r = opos.row_; r < b.GetLineCount(); ++r) {
+            const auto& line = b.GetLineAt(r);
+            size_t c = (r == opos.row_) ? opos.column_ + 1 : 0;
             for(; c < line.size(); ++c) {
-                if(line[c] == open) ++d;
+                if(line[c] == open) ++depth;
                 else if(line[c] == close) {
-                    if(--d == 0) {
-                        if(inner) return { {open_row, open_col + 1}, {r, c} };
-                        return { {open_row, open_col}, {r, c + 1} };
-                    }
+                    --depth;
+                    if(depth == 0) return Position{r, c};
                 }
             }
         }
+        return std::nullopt;
+    };
+    //1.
+    std::optional<Position> op;
+    const auto& line = b.GetLineAt(cursor_.row_);
+    if(cursor_.column_ < line.size() && line[cursor_.column_] == open) {
+        op = cursor_;
     }
-    for(size_t r = cursor_.row_; r < b.GetLineCount(); ++r) {
-        const auto& line = b.GetLineAt(r);
-        size_t c = (r == cursor_.row_) ? cursor_.column_ : 0;
-        while(c < line.size()) {
-            if(line[c] == open) {
-                size_t d = 1;
-                for(size_t rr = r; rr < b.GetLineCount(); ++rr) {
-                    const auto& l2 = b.GetLineAt(rr);
-                    size_t cc = (rr == r) ? c + 1 : 0;
-                    for(; cc < l2.size(); ++cc) {
-                        if(l2[cc] == close) {
-                            if(--d == 0) {
-                                if(inner) return { {r, c + 1}, {rr, cc} };
-                                return { {r, c}, {rr, cc + 1} };
-                            }
-                        }
-                    }
-                }
-                return {cursor_, cursor_};
-            }
-            ++c;
-        }
+    if(!op.has_value()) {
+        op = find_open_before(cursor_);
     }
-    return {cursor_, cursor_};
+    if(!op.has_value()) {
+        op = find_open_after(cursor_);
+    }
+    if(!op.has_value()) return {cursor_, cursor_};
+    std::optional<Position> cl = find_close(*op);
+    if(!cl.has_value()) return {cursor_, cursor_};
+    for(size_t k = 1; k < count; ++k) {
+        std::optional<Position> outer = find_open_before(*op);
+        if(!outer.has_value()) break;
+        op = outer;
+        cl = find_close(*op);
+        if(!cl.has_value()) break;
+    }
+    if(!cl.has_value()) return {cursor_, cursor_};
+    if(inner) return { {op->row_, op->column_ + 1}, {cl->row_, cl->column_} };
+    return { {op->row_, op->column_}, {cl->row_, cl->column_ + 1} };
 }
 Window::TextRange Window::ParaObj(const Buffer& b, size_t count, bool inner) {
     auto blank = [&](size_t r)->bool {
