@@ -933,7 +933,7 @@ void Editor::ExecutePut(const EditorAction& action) {
             if(c == '\n') { lines.push_back(cur); cur.clear(); }
             else cur += c;
         }
-        if(!cur.empty() || lines.empty()) lines.push_back(cur);
+        lines.push_back(cur);
         size_t insert_row = (action.ch_ == 'p') ? p.row_ + 1 : p.row_;
         size_t total_rows = lines.size() * count;
         for(size_t i = 0; i < total_rows; ++i) {
