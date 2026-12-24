@@ -209,6 +209,10 @@ EditorAction NormalModeParser::TranslateCommand(char ch) {
         case '\x12':
             a = MakeCommand(ActionKind::Redo, count);
             break;
+        case '\x05': a = MakeCommand(ActionKind::ScrollDown, count); break;
+        case '\x19': a = MakeCommand(ActionKind::ScrollUp, count); break;
+        case '\x04': a = MakeCommand(ActionKind::ScrollHalfDown, count); break;
+        case '\x15': a = MakeCommand(ActionKind::ScrollHalfUp, count); break;
         default:
             ResetAll();
             return {};
@@ -258,7 +262,7 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         a.has_count_ = has_explicit_count_;
         return a;
     }
-        if(prefix_ == Prefix::Macro) {
+    if(prefix_ == Prefix::Macro) {
         prefix_ = Prefix::None;
         if(ch >= 'a' && ch <= 'z') {
             count_accum_ = 0;
@@ -393,7 +397,15 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         return a;
         
     }
-
+    if(prefix_ == Prefix::Z) {
+        prefix_ = Prefix::None;
+        ResetAll();
+        EditorAction a;
+        if(ch == 't') { a.kind_ = ActionKind::ScrollTop; return a; }
+        if(ch == 'z') { a.kind_ = ActionKind::ScrollCenter; return a; }
+        if(ch == 'b') { a.kind_ = ActionKind::  ScrollBottom; return a; }
+        return {}; 
+    }
 
     if(prefix_ == Prefix::Mark) {
         prefix_ = Prefix::None;

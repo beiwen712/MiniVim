@@ -63,6 +63,13 @@ enum class ActionKind {
     ReplayMacro,     // @
     ReplayLastMacro, // Q
 
+    ScrollTop,
+    ScrollCenter,
+    ScrollBottom,
+    ScrollDown,
+    ScrollUp,
+    ScrollHalfDown,
+    ScrollHalfUp,
 };
 
 //EditorAction是在NormalMode下我们的Editor真正收到的指令,在Editor中会根据传入的Action的不同让各模块做出对应的处理
@@ -115,7 +122,7 @@ private:
     
     bool has_motion_count_ = false;
     bool has_pending_count_ = false;
-    enum class Prefix {None, G, Register, Replace, Mark, MarkJump, Macro, MacroPlay } prefix_ = Prefix::None;
+    enum class Prefix {None, G, Register, Replace, Mark, MarkJump, Macro, MacroPlay, Z } prefix_ = Prefix::None;
 
     char textobject_prefix_ = 0;
     char textobject_tag_ = 0;

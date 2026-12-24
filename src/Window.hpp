@@ -39,6 +39,12 @@ public:
     TextRange GetTextObjectRange(const Buffer &b, Motion m, size_t count, char quote = '"');
     void SetVisual(bool v) { visual_cursor_ = v; }
 
+    void ScrollToTop(const Buffer& buffer);
+    void ScrollToCenter(const Buffer& buffer);
+    void ScrollToBottom(const Buffer& buffer);
+    void ScrollByLines(const Buffer& buffer, size_t delta);
+    void ScrollHalfScreen(const Buffer& buffer, bool down);
+
 private:
     void MoveLeft(const Buffer& buffer, size_t count);
     void MoveRight(const Buffer& buffer, size_t count);

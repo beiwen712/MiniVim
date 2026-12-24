@@ -807,4 +807,64 @@ size_t Window::RunEnd(const std::string& ln, size_t p, bool big) {
     while(e + 1 < ln.size() && cls(ln[e + 1]) == cls(ln[p])) ++e;
     return e;
 }
+void Window::ScrollToTop(const Buffer& b) {
+    size_t rows = viewport_.rows_ == 0 ? 1 : viewport_.rows_;
+    size_t total = b.GetLineCount();
+    size_t max_top = total > rows ? total - rows : 0;
+    viewport_.top_ = std::min(cursor_.row_, max_top);
+}
+
+void Window::ScrollToCenter(const Buffer& b) {
+    size_t rows = viewport_.rows_ == 0 ? 1 : viewport_.rows_;
+    size_t total = b.GetLineCount();
+    size_t max_top = total > rows ? total - rows : 0;
+    size_t half = rows / 2;
+    size_t target = cursor_.row_ >= half ? cursor_.row_ - half : 0;
+    viewport_.top_ = std::min(target, max_top);
+}
+void Window::ScrollToBottom(const Buffer& b) {
+    size_t rows = viewport_.rows_ == 0 ? 1 : viewport_.rows_;
+    size_t total = b.GetLineCount();
+    size_t max_top = total > rows ? total - rows : 0;
+    size_t target = cursor_.row_ >= rows - 1 ? cursor_.row_ - (rows - 1) : 0;
+    viewport_.top_ = std::min(target, max_top);
+}
+void Window::ScrollByLines(const Buffer& b, size_t delta) {
+    size_t rows = viewport_.rows_ == 0 ? 1 : viewport_.rows_;
+    size_t total = b.GetLineCount();
+    size_t max_top = total > rows ? total - rows : 0;
+    size_t new_top = viewport_.top_ + delta;
+    if(new_top < 0) new_top = 0;
+    if(new_top > max_top) new_top = max_top;
+    viewport_.top_ = new_top;
+    if(cursor_.row_ < viewport_.top_) {
+        cursor_.row_ = viewport_.top_;
+        ClampCursor(b);
+        ResetDesiredColumn(b);
+    } else if(cursor_.row_ >= viewport_.top_ + rows) {
+        cursor_.row_ = viewport_.top_ + rows - 1;
+        ClampCursor(b);
+        ResetDesiredColumn(b);
+    }
+}
+void Window::ScrollHalfScreen(const Buffer& b, bool down) {
+    size_t rows = viewport_.rows_ == 0 ? 1 : viewport_.rows_;
+    size_t half = std::max<size_t>(1, rows / 2);
+    size_t total = b.GetLineCount();
+    size_t max_top = total > rows ? total - rows : 0;
+    if(down) {
+        size_t new_top = std::min(viewport_.top_ + half, max_top);
+        size_t new_row = std::min(cursor_.row_ + half, total - 1);
+        viewport_.top_ = new_top;
+        cursor_.row_ = new_row;
+    } else {
+        size_t new_top = viewport_.top_ > half ? viewport_.top_ - half : 0;
+        size_t new_row = cursor_.row_ > half ? cursor_.row_ - half : 0;
+        viewport_.top_ = new_top;
+        cursor_.row_ = new_row;
+    }
+    ClampCursor(b);
+    ResetDesiredColumn(b);
+    EnsureCursorVisible(b);
+}
 } // namespace sjtu

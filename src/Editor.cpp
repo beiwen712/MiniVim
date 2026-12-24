@@ -433,6 +433,27 @@ void Editor::Execute(const EditorAction& action) {
             visual_.start_ = tmp;
         }
         return;
+    case ActionKind::ScrollTop:
+        window_.ScrollToTop(buffer_);
+        return;
+    case ActionKind::ScrollCenter:
+        window_.ScrollToCenter(buffer_);
+        return;
+    case ActionKind::ScrollBottom:
+        window_.ScrollToBottom(buffer_);
+        return;
+    case ActionKind::ScrollDown:
+        window_.ScrollByLines(buffer_, 1);
+        return;
+    case ActionKind::ScrollUp:
+        window_.ScrollByLines(buffer_, -1);
+        return;
+    case ActionKind::ScrollHalfDown:
+        window_.ScrollHalfScreen(buffer_, true);
+        return;
+    case ActionKind::ScrollHalfUp:
+        window_.ScrollHalfScreen(buffer_, false);
+        return;
     default:
         break;
     }
