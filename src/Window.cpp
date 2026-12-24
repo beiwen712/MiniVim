@@ -840,11 +840,11 @@ void Window::ScrollByLines(const Buffer& b, long delta) {
     if(cursor_.row_ < viewport_.top_) {
         cursor_.row_ = viewport_.top_;
         ClampCursor(b);
-        ResetDesiredColumn(b);
+        // ResetDesiredColumn(b);
     } else if(cursor_.row_ >= viewport_.top_ + rows) {
         cursor_.row_ = viewport_.top_ + rows - 1;
         ClampCursor(b);
-        ResetDesiredColumn(b);
+        // ResetDesiredColumn(b);
     }
 }
 void Window::ScrollHalfScreen(const Buffer& b, bool down, size_t count, bool has_explicit_count) {

@@ -442,12 +442,20 @@ void Editor::Execute(const EditorAction& action) {
     case ActionKind::ScrollBottom:
         window_.ScrollToBottom(buffer_);
         return;
-    case ActionKind::ScrollDown:
-        window_.ScrollByLines(buffer_, 1 * static_cast<long>(action.count_));
+    case ActionKind::ScrollDown: {
+        size_t c = action.count_;
+        if(c > buffer_.GetLineCount()) c = buffer_.GetLineCount();
+        window_.ScrollByLines(buffer_, 1 * static_cast<long>(c));
         return;
-    case ActionKind::ScrollUp:
+    }
+        
+    case ActionKind::ScrollUp: {
+        size_t c = action.count_;
+        if(c > buffer_.GetLineCount()) c = buffer_.GetLineCount();
         window_.ScrollByLines(buffer_, -1 * static_cast<long>(action.count_));
         return;
+    }
+        
     case ActionKind::ScrollHalfDown:
         window_.ScrollHalfScreen(buffer_, true, action.count_, action.has_count_);
         return;
