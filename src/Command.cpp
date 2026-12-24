@@ -441,6 +441,7 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         return a;
     }
     // 5) 起始前缀
+    if(ch == 'z') { prefix_ = Prefix::Z; return {}; }
     if(ch == 'm') { prefix_ = Prefix::Mark; return {};}
     if(ch == '`') { prefix_ = Prefix::MarkJump; return{};}
     if(ch == '"') { prefix_ = Prefix::Register; return {};}
