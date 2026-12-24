@@ -753,30 +753,31 @@ Window::TextRange Window::QuoteObj(const Buffer& b, size_t count, bool inner, ch
     const auto& line = b.GetLineAt(cursor_.row_);
     size_t col = cursor_.column_;
 
-    size_t first = std::string::npos, last = std::string::npos;
-    for(size_t c = col + 1; c-- > 0; ) {
-        if(line[c] == quote) { first = c; break; }
+    std::vector<size_t> quotes;
+    for(size_t c = 0; c < line.size(); ++c) {
+        if(line[c] == quote) quotes.push_back(c);
     }
-    if(first != std::string::npos) {
-        for(size_t c = first + 1; c < line.size(); ++c) {
-            if(line[c] == quote) { last = c; break; }
+    if(quotes.size() < 2) return {cursor_, cursor_};
+    size_t pair_first = std::string::npos, pair_last = std::string::npos;
+    for(size_t i = 0; i + 1 < quotes.size(); i += 2) {
+        if(col >= quotes[i] && col <= quotes[i + 1]) {
+            pair_first = quotes[i];
+            pair_last = quotes[i + 1];
+            break;
         }
     }
-    if(first != std::string::npos && last == std::string::npos) {
-        for(size_t c = first; c-- > 0; ) {
-            if(line[c] == quote) { last = first; first = c; break; }
-        }
-        if(first == std::string::npos) {
-            for(size_t c = col; c < line.size(); ++c) {
-                if(line[c] == quote) { last = c; break; }
+    if(pair_first == std::string::npos) {
+        for(size_t i = 0; i + 1 < quotes.size(); i += 2) {
+            if(quotes[i] > col) {
+                pair_first = quotes[i];
+                pair_last = quotes[i + 1];
+                break;
             }
         }
     }
-    if(first == std::string::npos || last == std::string::npos) {
-        return {cursor_, cursor_};
-    }
-    if(inner) return { {cursor_.row_, first + 1}, {cursor_.row_, last} };
-    return { {cursor_.row_, first}, {cursor_.row_, last + 1} };
+    if(pair_first == std::string::npos) return {cursor_, cursor_};
+    if(inner) return { {cursor_.row_, pair_first + 1}, {cursor_.row_, pair_last} };
+    return { {cursor_.row_, pair_first}, {cursor_.row_, pair_last + 1} };
 }
 Window::TextRange Window::GetTextObjectRange(const Buffer& b, Motion m, size_t count, char quote) {
     switch(m) {
