@@ -214,6 +214,7 @@ EditorAction NormalModeParser::TranslateCommand(char ch) {
         case '\x19': a = MakeCommand(ActionKind::ScrollUp, count); break;
         case '\x04': a = MakeCommand(ActionKind::ScrollHalfDown, count); break;
         case '\x15': a = MakeCommand(ActionKind::ScrollHalfUp, count); break;
+        case '.': a = MakeCommand(ActionKind::Repeat, count); break;
         default:
             ResetAll();
             return {};

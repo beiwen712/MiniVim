@@ -272,6 +272,7 @@ void Editor::Execute(const EditorAction& action) {
         return;//交给Window吧
     case ActionKind::InsertBefore:
         // throw std::runtime_error("???");
+        BeginInsertRecord(action);
         BeginEdit(window_.GetCursor());
         EnterInsert(window_.GetCursor(), action.count_);
         //进入InsertMode,Editor自己就有对应方法
@@ -282,6 +283,7 @@ void Editor::Execute(const EditorAction& action) {
         if(!line.empty()) {
             p.column_ += 1;
         }
+        BeginInsertRecord(action);
         BeginEdit(p);
         EnterInsert(p, action.count_);
         //从当前Char之后进入InsertMode
@@ -462,6 +464,9 @@ void Editor::Execute(const EditorAction& action) {
     case ActionKind::ScrollHalfUp:
         window_.ScrollHalfScreen(buffer_, false, action.count_, action.has_count_);
         return;
+    case ActionKind::Repeat:
+        ExecuteRepeat(action.count_, action.has_count_);
+        return;
     default:
         break;
     }
@@ -471,6 +476,25 @@ void Editor::Execute(const EditorAction& action) {
 void Editor::HandleInsert(KeyEvent key) {
     //在该函数中你需要同时照顾Buffer和Window的状态
     //1. 若是Escape退出插入模式
+    if(pending_insert_active_) {
+        switch(key.code_) {
+            case KeyCode::Character:
+                if(key.value_ == '\t') pending_insert_text_ += '\t';
+                else if(IsPrintable(key.value_)) pending_insert_text_ += key.value_;
+                break;
+            case KeyCode::Enter: 
+                pending_insert_text_ += '\n'; 
+                break;
+            case KeyCode::Backspace:
+                pending_insert_text_ += '\x7f';
+                break;
+            case KeyCode::Delete:
+                pending_insert_text_ += "\x1b[3~";
+                break;
+            default:
+                break;
+        }
+    }
     if(key.code_ == KeyCode::Escape) {
         LeaveInsert();
         return ;
@@ -556,6 +580,7 @@ void Editor::LeaveInsert() {
     if(p.column_ > 0 ) p.column_ -= 1;
     window_.SetCursor(buffer_, p, false);
     CommitEdit();
+    FinishInsertRecord();
     // throw std::runtime_error("Not implemented.");
 }
 
@@ -794,6 +819,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
         }
 
         if(effective_action.kind_ == ActionKind::Change) {
+            BeginInsertRecord(effective_action);
             BeginEdit({r1, 0});
             for(size_t r = r2; r > r1; --r) 
                 EraseLineAt(r);
@@ -815,6 +841,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
             if(col >= nl.size()) col = 0;
             window_.SetCursor(buffer_, {now_row, col}, false);
             CommitEdit();
+            RecordRepeat(action);
             return;
         }
 
@@ -899,6 +926,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
     buffer_.EraseRange(lo.row_, lo.column_, hi.row_, hi.column_);
     if(effective_action.kind_ == ActionKind::Change) {
         window_.SetCursor(buffer_, lo, false);
+        BeginInsertRecord(effective_action);
         EnterInsert(lo); 
     } else {
         bool is_dollar = effective_action.motion_.has_value() &&
@@ -909,6 +937,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
             window_.SetCursor(buffer_, lo, false);
         }
         CommitEdit();
+        RecordRepeat(action);
     }
 }
 
@@ -1007,6 +1036,8 @@ void Editor::ExecutePut(const EditorAction& action) {
         window_.SetCursor(buffer_, {row, 0}, false);
     }
     CommitEdit();
+    RecordRepeat(action);
+    //这里貌似有点问题？
 }
 
 void Editor::ExecuteDeleteChar(const EditorAction& action, bool backward) {
@@ -1048,6 +1079,7 @@ void Editor::ExecuteDeleteChar(const EditorAction& action, bool backward) {
     WriteRegister(action.reg_, removed, false);
     window_.SetCursor(buffer_, {row, col}, false);
     CommitEdit();
+    RecordRepeat(action);
 }
 
 void Editor::ExecuteJoinLines(const EditorAction& action) {
@@ -1104,6 +1136,7 @@ void Editor::ExecuteJoinLines(const EditorAction& action) {
         window_.SetCursor(buffer_, {row, col}, false);
     }
     CommitEdit();
+    RecordRepeat(action);
 }
 
 void Editor::ExecuteToggleCase(const EditorAction& action) {
@@ -1127,9 +1160,11 @@ void Editor::ExecuteToggleCase(const EditorAction& action) {
     if(!line.empty() && target >= line.size()) target = line.size() - 1;
     window_.SetCursor(buffer_, {row, target}, false);
     CommitEdit();
+    RecordRepeat(action);
 }
 
 void Editor::ExecuteInsertLine(const EditorAction& action, bool above) {
+    BeginInsertRecord(action);
     Position orig = window_.GetCursor();
     size_t row = window_.GetCursor().row_;
     size_t count = action.count_ > 0 ? action.count_ : 1;
@@ -1143,6 +1178,7 @@ void Editor::ExecuteInsertLine(const EditorAction& action, bool above) {
 }
 
 void Editor::ExecuteInsertAtLine(const EditorAction& action, bool at_end) {
+    BeginInsertRecord(action);
     size_t row = window_.GetCursor().row_;
     const auto& line = buffer_.GetLineAt(row);
     size_t count = action.count_ > 0 ? action.count_ : 1;
@@ -1230,6 +1266,7 @@ void Editor::ExecuteReplaceChar(const EditorAction& action) {
     buffer_.SetLine(row, new_line);
     window_.SetCursor(buffer_, {row, col + count - 1}, false);
     CommitEdit();
+    RecordRepeat(action);
 }
 
 void Editor::ExecuteIndent(const EditorAction& action, bool right) {
@@ -1286,6 +1323,7 @@ void Editor::ExecuteIndent(const EditorAction& action, bool right) {
     }
     window_.SetCursor(buffer_, {r1, col}, false);
     CommitEdit();
+    RecordRepeat(action);
 }
 
 void Editor::RecordKey(KeyEvent key) {
@@ -1669,5 +1707,78 @@ void Editor::ExecuteVisualIndent(const EditorAction& action, bool right) {
     CommitEdit();
 }
 
+void Editor::BeginInsertRecord(const EditorAction& action) {
+    pending_insert_active_ = true;
+    pending_insert_action_ = action;
+    pending_insert_text_.clear();
+}
+
+void Editor::FinishInsertRecord() {
+    if(!pending_insert_active_) return;
+    pending_insert_active_ = false;
+    last_repeat_.valid_ = true;
+    last_repeat_.action_ = pending_insert_action_;
+    last_repeat_.insert_text_ = pending_insert_text_;
+    last_repeat_.is_visual_ = false;
+    pending_insert_text_.clear();   
+}
+
+void Editor::RecordRepeat(const EditorAction& action) {
+    last_repeat_.valid_ = true;
+    last_repeat_.action_ = action;
+    last_repeat_.insert_text_.clear();
+    last_repeat_.is_visual_ = false;
+}
+
+void Editor::ExecuteRepeat(std::size_t new_count, bool has_new_count) {
+    if(!last_repeat_.valid_) return;
+    RepeatRecord saved = last_repeat_;
+    EditorAction a = saved.action_;
+    if(has_new_count) {
+        a.count_ = new_count;
+        a.has_count_ = true;
+    }
+    if(saved.is_visual_) {
+        if(saved.visual_len_ == 0) return;
+        visual_.active_ = true;
+        visual_.line_mode_ = saved.visual_line_mode_;
+        visual_.start_ = window_.GetCursor();
+        mode_ = Mode::Visual;
+        normal_parser_.SetVisualMode(true);
+        normal_parser_.reset();
+        if(saved.visual_line_mode_) {
+            Position  p = window_.GetCursor();
+            p.row_ = std::min(p.row_ + saved.visual_len_ - 1, buffer_.GetLineCount() - 1);
+            window_.SetCursor(buffer_, p, false);
+        } else {
+            Position p = window_.GetCursor();
+            for(std::size_t i = 0; i + 1 < saved.visual_len_; ++i) {
+                const auto& line = buffer_.GetLineAt(p.row_);
+                if(p.column_ + 1 < line.size()) ++p.column_;
+                else if(p.row_ + 1 < buffer_.GetLineCount()) { ++p.row_; p.column_ = 0; }
+                else break;
+            }
+            window_.SetCursor(buffer_, p, false);
+        }
+        ExecuteVisualOperator(a);
+        return;
+    }
+    bool is_insert =
+        a.kind_ == ActionKind::InsertBefore ||
+        a.kind_ == ActionKind::InsertAfter ||
+        a.kind_ == ActionKind::InsertAtLineStart ||
+        a.kind_ == ActionKind::InsertAtLineEnd ||
+        a.kind_ == ActionKind::InsertLineBelow ||
+        a.kind_ == ActionKind::InsertLineAbove ||
+        a.kind_ == ActionKind::Change;
+    if(is_insert) {
+        Execute(a);
+        auto keys = StringToKeys(saved.insert_text_);
+        for(const auto& k : keys) HandleInsert(k);
+        HandleInsert({KeyCode::Escape, 0});
+    } else {
+        Execute(a);
+    }
+}
 } // namespace sjtu
 

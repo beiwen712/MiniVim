@@ -166,6 +166,24 @@ private:
     bool WriteFileKeepName(const std::filesystem::path& path);
     static bool IsPrefixOf(const std::string& name, const std::string& full);
     void ReloadBuffer(const std::filesystem::path& path);
+
+    struct RepeatRecord {
+        bool valid_ = false;
+        EditorAction action_;
+        std::string insert_text_;
+        bool is_visual_ = false;
+        bool visual_line_mode_ = false;
+        std::size_t visual_len_ = 0;
+    };
+    RepeatRecord last_repeat_;
+    bool pending_insert_active_ = false;
+    EditorAction pending_insert_action_;
+    std::string pending_insert_text_;
+
+    void BeginInsertRecord(const EditorAction& action);
+    void FinishInsertRecord();
+    void RecordRepeat(const EditorAction& action);
+    void ExecuteRepeat(std::size_t new_count, bool has_new_count);
 };
 
 } // namespace sjtu
