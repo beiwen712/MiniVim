@@ -1019,9 +1019,9 @@ void Editor::ExecutePut(const EditorAction& action) {
     size_t row = p.row_;
     size_t col = p.column_;
     std::string text = r.content_;
-    if(buffer_.GetLineCount() == 1 && buffer_.GetLineAt(0).empty()) {
-        text = (action.ch_ == 'p') ? ("\n" + text) : (text + "\n");
-    }
+    // if(buffer_.GetLineCount() == 1 && buffer_.GetLineAt(0).empty()) {
+        // text = (action.ch_ == 'p') ? ("\n" + text) : (text + "\n");
+    // }
 
     if(action.ch_ == 'p' && !buffer_.GetLineAt(row).empty()) ++col;
     for(size_t co = 0; co < count; ++co) {
