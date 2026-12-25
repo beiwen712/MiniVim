@@ -785,6 +785,7 @@ Window::TextRange Window::QuoteObj(const Buffer& b, size_t count, bool inner, ch
     }
     if(pair_first == std::string::npos) return {cursor_, cursor_};
     if(inner) return { {cursor_.row_, pair_first + 1}, {cursor_.row_, pair_last} };
+    while(pair_last + 1 < line.size() && (line[pair_last + 1] == ' ' || line[pair_last + 1] == '\t')) pair_last++;
     return { {cursor_.row_, pair_first}, {cursor_.row_, pair_last + 1} };
 }
 Window::TextRange Window::GetTextObjectRange(const Buffer& b, Motion m, size_t count, char quote) {
