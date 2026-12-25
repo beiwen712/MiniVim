@@ -92,6 +92,7 @@ EditorAction NormalModeParser::GenerateCommand(ActionKind kind) {
 // Advanced 
 void NormalModeParser::ResetAll() { // 重置状态机
     count_accum_ = 0;
+    has_explicit_count_ = false;
     pending_op_.reset();
     pending_reg_ = 0;
     prefix_ = Prefix::None;
