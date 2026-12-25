@@ -1,0 +1,80 @@
+p: linewise empty and whitespace-only first lines
+;;;input
+<X>
+i<SP><SP><CR><CR>tail<EX>kkhhhhhhhh
+<X><P-0;0;8;80><CURP>
+dd
+<X><P-0;0;8;80><CURP>
+p
+<X><P-0;0;8;80><CURP>
+j
+<X><P-0;0;8;80><CURP>
+dd
+<X><P-0;0;8;80><CURP>
+p
+<X><P-0;0;8;80><CURP>
+<E>
+
+;;;answer
+                                                                                
+                                                                                
+tail                                                                            
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+0;0
+                                                                                
+tail                                                                            
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+0;0
+                                                                                
+                                                                                
+tail                                                                            
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+1;1
+                                                                                
+                                                                                
+tail                                                                            
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+2;1
+                                                                                
+                                                                                
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+1;1
+                                                                                
+                                                                                
+tail                                                                            
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+~                                                                               
+2;0
+
+echo 0 >"$ACMOJ_SCORE"
+printf "%s: " "$ACMOJ_TESTNAME" >"$ACMOJ_MESSAGE"
+mkdir -p sandbox
+cp "$ACMOJ_COMPILED" sandbox/code
+chmod +x sandbox/code
+bash -c 'cd sandbox && { time "$ACMOJ_VTEMU" -l 24 -c 80 -x 20 -- ./code <../input >../output 2>/dev/null; } 2>&1 | awk '\''/^real/{print $2}'\'' >>$ACMOJ_MESSAGE'
+cmp output answer >>"$ACMOJ_MESSAGE" 2>&1 && { echo 1 >"$ACMOJ_SCORE"; }

@@ -837,7 +837,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
             const auto& nl = buffer_.GetLineAt(now_row);
             std::size_t col = 0;
             while(col < nl.size() && (nl[col] == ' ' || nl[col] == '\t')) ++col;
-            if(col >= nl.size()) col = 0;
+            if(col >= nl.size()) col = nl.empty() ? 0 : nl.empty() - 1;
             window_.SetCursor(buffer_, {now_row, col}, false);
             if(CommitEdit()) RecordRepeat(action);
             return;
@@ -1002,8 +1002,7 @@ void Editor::ExecutePut(const EditorAction& action) {
             && (first[first_non_blank] == ' ' || first[first_non_blank] == '\t'))
             ++first_non_blank;
         if(first_non_blank >= first.size()) 
-            // first_non_blank = first.empty() ? 0 : first.size() - 1;
-            first_non_blank = 0;
+            first_non_blank = first.empty() ? 0 : first.size() - 1;
         window_.SetCursor(buffer_, {insert_row, first_non_blank}, false);
         
         if(CommitEdit()) RecordRepeat(action);
