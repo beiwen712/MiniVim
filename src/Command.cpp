@@ -317,7 +317,6 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         size_t count = TakeCount();
         bool had_count = has_explicit_count_;
         Motion m = TextObjectToMotion(tag, ch);
-        ResetAll();
         EditorAction a;
         a.kind_ = ActionKind::Move;
         a.motion_ = m;
@@ -325,6 +324,7 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         a.has_count_ = had_count;
         a.linewise_ = false;
         a.ch_ = ch;
+        ResetAll();
         return a;
     }
     if(ch == 'v' || ch == 'V') {
@@ -396,6 +396,7 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         }
         EditorAction a = MakeMotion(*m, motion_count);
         a.has_count_ = has_explicit_count_;
+        ResetAll();
         return a;
         
     }
@@ -440,6 +441,7 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         a.count_ = count;
         a.has_count_ = had_count;
         a.ch_ = ch;
+        ResetAll();
         return a;
     }
     // 5) 起始前缀
@@ -529,6 +531,7 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         size_t c = TakeCount();
         EditorAction a = MakeMotion(*m, c);
         a.has_count_ = has_count;
+        ResetAll();
         return a;
     }
     // 9) 普通 command
