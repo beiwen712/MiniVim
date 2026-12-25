@@ -232,8 +232,16 @@ void Window::EnsureCursorVisible(const Buffer& buffer) {
     const size_t width_ = BufferColumnToRenderColumn(line, line.size());
     const size_t extent = std::max(width_, cell + 1);
     if(extent <= cols) { viewport_.left_ = 0; }
-    else if(cell < viewport_.left_ || cell >= viewport_.left_ + cols) {
-        viewport_.left_ = (cell >= cols / 2) ? (cell - cols / 2) : 0;
+    else {
+        if(cell < viewport_.left_) {
+            viewport_.left_ = cell;
+        } else if(cell >= viewport_.left_ + cols) {
+            viewport_.left_ = cell - cols + 1;
+        }
+        size_t max_left = width_ - cols;
+        if(viewport_.left_ > max_left) {
+            viewport_.left_ = max_left;
+        }
     }
 }
 
