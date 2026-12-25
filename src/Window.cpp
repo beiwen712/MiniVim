@@ -235,10 +235,10 @@ void Window::EnsureCursorVisible(const Buffer& buffer) {
     else {
         if(cell < viewport_.left_) {
             viewport_.left_ = cell;
-        } else if(cell >= viewport_.left_ + cols) {
-            viewport_.left_ = cell - cols + 1;
+        } else if(cell >= viewport_.left_ + cols - 1) {
+            viewport_.left_ = cell - cols + 2;
         }
-        size_t max_left = width_ - cols;
+        size_t max_left = width_ - cols - 1;
         if(viewport_.left_ > max_left) {
             viewport_.left_ = max_left;
         }
