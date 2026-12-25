@@ -1,0 +1,16 @@
+<X>
+iabcdef<EX>hhhhhhhhhhhhl
+<X><P-C0;0;1;80><CURP>
+v
+<X><P-C0;0;1;80><CURP>
+ll
+<X><P-C0;0;1;80><CURP>
+v
+<X><P-C0;0;1;80><CURP>
+v
+<X><P-C0;0;1;80><CURP>
+h
+<X><P-C0;0;1;80><CURP>
+<EX>
+<P-C0;0;1;80><CURP>
+<E>

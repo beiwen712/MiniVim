@@ -13,6 +13,7 @@ void AppendClearedLine(std::string& frame, std::string_view contents, std::size_
     //追加不超过width列的显示内容,再用ESC[K清除这一行余下的旧内容
     //需要换行时同时输出回车和换行,因为raw模式关闭了终端的自动输出转换
     //你在生成帧的时候生成每一行都应该调用这个函数
+    frame += "\x1b[K";
     std::size_t visible = 0;
     std::size_t i = 0;
     while(i < contents.size() && visible < width) {
@@ -29,7 +30,8 @@ void AppendClearedLine(std::string& frame, std::string_view contents, std::size_
         }
         
     }
-    frame += "\x1b[K";
+    
+    
     if (newline) {
         frame += "\r\n";
     }
