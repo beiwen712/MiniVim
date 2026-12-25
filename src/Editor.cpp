@@ -874,15 +874,16 @@ void Editor::ExecuteOperator(const EditorAction& action) {
             const bool is_forward_word = 
                 *effective_action.motion_ == Motion::WordForward ||
                 *effective_action.motion_ == Motion::BigWordForward;
-            const bool is_right = *effective_action.motion_ == Motion::Right;
+            
 
-            if(hi.row_ == buffer_.GetLineCount() - 1 && !line.empty()) {
+        /*   if(hi.row_ == buffer_.GetLineCount() - 1 && !line.empty()) {
                 if(non_empty_range && hi.column_ == line.size() - 1) {
                     hi.column_ = line.size();
                 } else if(!non_empty_range && is_forward_word) {
                     hi.column_ = line.size();
                 }
-            }
+            }*/ 
+            const bool is_right = *effective_action.motion_ == Motion::Right;
             const bool clamped_at_end = is_right && hi.column_ == line.size() - 1 && lo.column_ + effective_action.count_ > line.size() - 1;
             if(clamped_at_end) hi.column_ = line.size();
         }
