@@ -842,10 +842,10 @@ void Window::ScrollToBottom(const Buffer& b) {
 void Window::ScrollByLines(const Buffer& b, long long delta) {
     size_t rows = viewport_.rows_ == 0 ? 1 : viewport_.rows_;
     size_t total = b.GetLineCount();
-    // size_t max_top = total > rows ? total - rows : 0;
+    size_t max_top = total - 1;
     long long new_top = static_cast<long long>(viewport_.top_) + delta;
     if(new_top < 0) new_top = 0;
-    // if(new_top > max_top) new_top = static_cast<long long>(max_top);
+    if(new_top > max_top) new_top = static_cast<long long>(max_top);
     viewport_.top_ = static_cast<size_t>(new_top);
     if(cursor_.row_ < viewport_.top_) {
         cursor_.row_ = viewport_.top_;
