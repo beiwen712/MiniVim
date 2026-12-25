@@ -358,8 +358,8 @@ void Editor::Execute(const EditorAction& action) {
                 buffer_.SetLine(hi.row_, last);
             }
             window_.SetCursor(buffer_, lo, false);
-            CommitEdit();
             ExitVisual();
+            if(CommitEdit()) RecordVisualRepeat(action, hi, lo);
             return;
         } else ExecuteToggleCase(action); break;
     case ActionKind::InsertLineBelow:
@@ -579,8 +579,7 @@ void Editor::LeaveInsert() {
     Position p = window_.GetCursor();
     if(p.column_ > 0 ) p.column_ -= 1;
     window_.SetCursor(buffer_, p, false);
-    CommitEdit();
-    FinishInsertRecord();
+    if(CommitEdit()) FinishInsertRecord();
     // throw std::runtime_error("Not implemented.");
 }
 
@@ -840,8 +839,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
             while(col < nl.size() && (nl[col] == ' ' || nl[col] == '\t')) ++col;
             if(col >= nl.size()) col = 0;
             window_.SetCursor(buffer_, {now_row, col}, false);
-            CommitEdit();
-            RecordRepeat(action);
+            if(CommitEdit()) RecordRepeat(action);
             return;
         }
 
@@ -936,8 +934,7 @@ void Editor::ExecuteOperator(const EditorAction& action) {
         } else {
             window_.SetCursor(buffer_, lo, false);
         }
-        CommitEdit();
-        RecordRepeat(action);
+        if(CommitEdit()) RecordRepeat(action);
     }
 }
 
@@ -1035,8 +1032,7 @@ void Editor::ExecutePut(const EditorAction& action) {
     } else {
         window_.SetCursor(buffer_, {row, 0}, false);
     }
-    CommitEdit();
-    RecordRepeat(action);
+    if(CommitEdit()) RecordRepeat(action);
     //这里貌似有点问题？
 }
 
@@ -1078,8 +1074,7 @@ void Editor::ExecuteDeleteChar(const EditorAction& action, bool backward) {
 
     WriteRegister(action.reg_, removed, false);
     window_.SetCursor(buffer_, {row, col}, false);
-    CommitEdit();
-    RecordRepeat(action);
+    if(CommitEdit()) RecordRepeat(action);
 }
 
 void Editor::ExecuteJoinLines(const EditorAction& action) {
@@ -1135,8 +1130,7 @@ void Editor::ExecuteJoinLines(const EditorAction& action) {
         }
         window_.SetCursor(buffer_, {row, col}, false);
     }
-    CommitEdit();
-    RecordRepeat(action);
+    if(CommitEdit()) RecordRepeat(action);
 }
 
 void Editor::ExecuteToggleCase(const EditorAction& action) {
@@ -1159,8 +1153,7 @@ void Editor::ExecuteToggleCase(const EditorAction& action) {
     size_t target = col + n;
     if(!line.empty() && target >= line.size()) target = line.size() - 1;
     window_.SetCursor(buffer_, {row, target}, false);
-    CommitEdit();
-    RecordRepeat(action);
+    if(CommitEdit()) RecordRepeat(action);
 }
 
 void Editor::ExecuteInsertLine(const EditorAction& action, bool above) {
@@ -1265,8 +1258,7 @@ void Editor::ExecuteReplaceChar(const EditorAction& action) {
     }
     buffer_.SetLine(row, new_line);
     window_.SetCursor(buffer_, {row, col + count - 1}, false);
-    CommitEdit();
-    RecordRepeat(action);
+    if(CommitEdit()) RecordRepeat(action);
 }
 
 void Editor::ExecuteIndent(const EditorAction& action, bool right) {
@@ -1322,8 +1314,7 @@ void Editor::ExecuteIndent(const EditorAction& action, bool right) {
         col = first_line.empty() ? 0 : first_line.size() - 1;
     }
     window_.SetCursor(buffer_, {r1, col}, false);
-    CommitEdit();
-    RecordRepeat(action);
+    if(CommitEdit()) RecordRepeat(action);
 }
 
 void Editor::RecordKey(KeyEvent key) {
@@ -1432,14 +1423,16 @@ void Editor::BeginEdit(Position restore_pos) {
     pending_undo_ = UndoEntry{buffer_.Snapshot(), restore_pos};
 }
 
-void Editor::CommitEdit() {
-    if(macro_depth_ > 0) return;
-    if(!pending_undo_.has_value()) return;
-    if(pending_undo_->lines_ != buffer_.Snapshot()) {
+bool Editor::CommitEdit() {
+    if(macro_depth_ > 0) return false;
+    if(!pending_undo_.has_value()) return false;
+    bool changed = (pending_undo_->lines_ != buffer_.Snapshot());
+    if(changed) {
         undo_stack_.push_back(std::move(*pending_undo_));
         redo_stack_.clear();
     }
     pending_undo_.reset();
+    return changed;
 }
 
 void Editor::MaybeSnapshotLine(std::size_t row, std::size_t col) {
@@ -1575,7 +1568,7 @@ void Editor::ExecuteVisualOperator(const EditorAction& action) {
             EnterInsert({nr, 0});
             return;
         }
-        CommitEdit();
+        if(CommitEdit()) RecordVisualRepeat(action, hi, lo);
         window_.SetCursor(buffer_, {nr, 0}, false);
         ExitVisual();
         return;
@@ -1616,7 +1609,7 @@ void Editor::ExecuteVisualOperator(const EditorAction& action) {
         return;
     }
     if(action.kind_ == ActionKind::Delete) {
-        CommitEdit();
+        if(CommitEdit()) RecordVisualRepeat(action, hi, lo);
     }
 }
 
@@ -1704,7 +1697,7 @@ void Editor::ExecuteVisualIndent(const EditorAction& action, bool right) {
     }
     window_.SetCursor(buffer_, {r1, col}, false);
     ExitVisual();
-    CommitEdit();
+    if(CommitEdit()) RecordVisualRepeat(action, hi, lo);
 }
 
 void Editor::BeginInsertRecord(const EditorAction& action) {
@@ -1778,6 +1771,27 @@ void Editor::ExecuteRepeat(std::size_t new_count, bool has_new_count) {
         HandleInsert({KeyCode::Escape, 0});
     } else {
         Execute(a);
+    }
+}
+
+void Editor::RecordVisualRepeat(const EditorAction& action, const Position& hi, const Position& lo) {
+    last_repeat_.valid_ = true;
+    last_repeat_.action_ = action;
+    last_repeat_.is_visual_ = true;
+    last_repeat_.visual_line_mode_ = visual_.line_mode_;
+    if(visual_.line_mode_) {
+        last_repeat_.visual_len_ = hi.row_ - lo.row_ + 1;
+    } else {
+        std::size_t len = 0;
+        if(lo.row_ == hi.row_) len = hi.column_ - lo.column_;
+        else {
+            len = buffer_.GetLineAt(lo.row_).size() - lo.column_;
+            for(std::size_t r = lo.row_ + 1 ; r < hi.row_; ++r) {
+                len += buffer_.GetLineAt(r).size() + 1;
+            }
+            len += hi.column_;
+        }
+        last_repeat_.visual_len_ = len;
     }
 }
 } // namespace sjtu

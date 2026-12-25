@@ -102,7 +102,7 @@ private:
     int macro_depth_ = 0;
     int playback_depth_ = 0;
     void BeginEdit(Position restore_pos);
-    void CommitEdit();
+    bool CommitEdit();
     void ExecuteUndo(std::size_t count);
     void ExecuteRedo(std::size_t count);
 
@@ -183,6 +183,7 @@ private:
     void BeginInsertRecord(const EditorAction& action);
     void FinishInsertRecord();
     void RecordRepeat(const EditorAction& action);
+    void RecordVisualRepeat(const EditorAction& action, const Position& hi, const Position& lo);
     void ExecuteRepeat(std::size_t new_count, bool has_new_count);
 };
 
