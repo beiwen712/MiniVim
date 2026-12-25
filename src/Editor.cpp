@@ -897,7 +897,8 @@ void Editor::ExecuteOperator(const EditorAction& action) {
         }
         if(only_blank_before && only_blank_after) {
             std::string text = buffer_.GetLines(lo.row_, hi.row_);
-            if(!text.empty()) WriteRegister(effective_action.reg_, text, true);
+            // if(!text.empty()) 
+            WriteRegister(effective_action.reg_, text, true);
             for(std::size_t r = hi.row_ + 1; r-- > lo.row_; ) EraseLineAt(r);
             std::size_t nr = std::min(lo.row_, buffer_.GetLineCount() - 1);
             const auto& nl = buffer_.GetLineAt(nr);
@@ -1554,7 +1555,8 @@ void Editor::ExecuteVisualOperator(const EditorAction& action) {
     bool line_mode = visual_.line_mode_;
     if(line_mode) {
         std::string text = buffer_.GetLines(lo.row_, hi.row_);
-        if(!text.empty()) WriteRegister(action.reg_, text, true);
+        // if(!text.empty()) 
+        WriteRegister(action.reg_, text, true);
         if(action.kind_ == ActionKind::Yank) {
             window_.SetCursor(buffer_, {lo.row_, 0}, false);
             ExitVisual();
