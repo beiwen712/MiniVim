@@ -225,8 +225,8 @@ void Window::EnsureCursorVisible(const Buffer& buffer) {
     } else if(cursor_.row_ >= viewport_.top_ + rows) { //向下
         viewport_.top_ = cursor_.row_ - rows + 1;
     }
-    const size_t max_top = (total > rows) ? (total - rows) : 0;
-    if(viewport_.top_ > max_top) viewport_.top_ = max_top;
+//    const size_t max_top = (total > rows) ? (total - rows) : 0;
+//    if(viewport_.top_ > max_top) viewport_.top_ = max_top;
     const auto& line = buffer.GetLineAt(cursor_.row_);
     const size_t cell = CursorRenderColumn(buffer);
     const size_t width_ = BufferColumnToRenderColumn(line, line.size());
