@@ -1002,6 +1002,8 @@ void Editor::ExecutePut(const EditorAction& action) {
             ++first_non_blank;
         if(first_non_blank >= first.size()) first_non_blank = first.empty() ? 0 : first.size() - 1;
         window_.SetCursor(buffer_, {insert_row, first_non_blank}, false);
+        
+        if(CommitEdit()) RecordRepeat(action);
         return;
     }
     // 逐字符插入
