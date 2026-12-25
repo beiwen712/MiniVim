@@ -808,10 +808,11 @@ size_t Window::RunEnd(const std::string& ln, size_t p, bool big) {
     return e;
 }
 void Window::ScrollToTop(const Buffer& b) {
-    size_t rows = viewport_.rows_ == 0 ? 1 : viewport_.rows_;
+/*    size_t rows = viewport_.rows_ == 0 ? 1 : viewport_.rows_;
     size_t total = b.GetLineCount();
     size_t max_top = total > rows ? total - rows : 0;
-    viewport_.top_ = std::min(cursor_.row_, max_top);
+    viewport_.top_ = std::min(cursor_.row_, max_top);*/
+    viewport_.top_ = cursor_.row_;
 }
 
 void Window::ScrollToCenter(const Buffer& b) {
@@ -828,6 +829,7 @@ void Window::ScrollToBottom(const Buffer& b) {
     size_t max_top = total > rows ? total - rows : 0;
     size_t target = cursor_.row_ >= rows - 1 ? cursor_.row_ - (rows - 1) : 0;
     viewport_.top_ = std::min(target, max_top);
+
 }
 void Window::ScrollByLines(const Buffer& b, long long delta) {
     size_t rows = viewport_.rows_ == 0 ? 1 : viewport_.rows_;

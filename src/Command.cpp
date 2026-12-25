@@ -403,7 +403,7 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         EditorAction a;
         if(ch == 't') { a.kind_ = ActionKind::ScrollTop; return a; }
         if(ch == 'z') { a.kind_ = ActionKind::ScrollCenter; return a; }
-        if(ch == 'b') { a.kind_ = ActionKind::  ScrollBottom; return a; }
+        if(ch == 'b') { a.kind_ = ActionKind::ScrollBottom; return a; }
         return {}; 
     }
 
